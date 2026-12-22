@@ -127,7 +127,7 @@ export class Zones {
           bool mirror = abs(vP.z) > half_ * 0.95;
           // The same hue in deep shade is still paint, if the finish agrees.
           vec2 hue = lab(c).yz, own = lab(paint).yz;
-          bool shaded = hasPacked && light < 0.07 && chroma > 0.1 && length(hue) > 0.05 && abs(finish.x - surface.x) < 0.12
+          bool shaded = hasPacked && light < 0.07 && chroma > 0.1 && length(hue) > 0.05 && abs(finish.x - surface.x) < 0.12 && abs(finish.y - surface.y) < 0.16
             && dot(normalize(hue), normalize(own)) > 0.9 && vP.y < top * 0.68;
           bool colourMatch = (apart < tolerance && rough < 0.66) || shaded;
           // A pale streak with the paint's own finish is a reflection baked into it. Lamps share

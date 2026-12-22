@@ -44,15 +44,13 @@ def analyse(path: Path) -> dict:
     colours, roughness, metalness = _surface(mesh)
     corners = placed[mesh.faces]
     cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    double_area = np.linalg.norm(cross, axis=1)
     centres = corners.mean(1)
-    areas = double_area / 2
 
     return {
         "matrix": [float(v) for v in matrix.T.ravel()],  # column-major, as three.js reads it
         "size": [float(v) for v in (high - low) * scale],
         "wheels": _wheels(placed),
-        **_paint(centres, areas, colours, roughness, metalness),
+        **_paint(centres, cross, colours, roughness, metalness),
         "triangles": int(len(mesh.faces)),
     }
 
@@ -163,23 +161,48 @@ def _wheels(placed: np.ndarray) -> list[dict]:
     return wheels
 
 
-def _paint(centres, areas, colours, roughness, metalness) -> dict:
-    """Most common colour among smooth outer panels, ignoring glass and rough plastic.
+def _paint(centres, cross, colours, roughness, metalness) -> dict:
+    """The colour covering most of the doors and hood.
+
+    Those are painted on every car. Counting the whole surface instead lets black win on a dark
+    car, because tyres, grille, cabin and underside add up to more than the paint does.
 
     Also returns the paint's usual roughness and metalness. Reflections baked into the
     texture change its colour but not those, which is how the studio recognises them.
     """
-    height = centres[:, 1].max()
-    panel = (roughness > 0.12) & (roughness < 0.55) & (centres[:, 1] > height * 0.2)
-    if areas[panel].sum() < areas.sum() * 0.03:
-        panel = centres[:, 1] > height * 0.2
+    areas = np.linalg.norm(cross, axis=1)
+    facing = cross / np.maximum(areas, 1e-12)[:, None]
+    x, y, z = centres.T
+    height, half_width = y.max(), np.abs(z).max()
+    doors = (
+        (facing[:, 2] * np.sign(z) > 0.75)
+        & (np.abs(z) > half_width * 0.72)
+        & (np.abs(x) < 0.19)
+        & (y > height * 0.35)
+        & (y < height * 0.6)
+    )
+    hood = (
+        (facing[:, 1] > 0.75)
+        & (np.abs(z) < half_width * 0.7)
+        & (x > 0.24)
+        & (x < 0.42)
+        & (y > height * 0.5)
+        & (y < height * 0.8)
+    )
+    panel = doors | hood
+    if areas[panel].sum() < areas.sum() * 0.002:
+        panel = y > height * 0.2
     chosen, weight = colours[panel], areas[panel]
-    bins = np.minimum((chosen * 10).astype(int), 9)
-    keys = bins @ np.array([100, 10, 1])
+    keys = np.minimum((chosen * 10).astype(int), 9) @ np.array([100, 10, 1])
     votes = np.bincount(keys, weights=weight, minlength=1000)
-    peak = np.argmax(votes)
-    centre = (np.array([peak // 100, peak // 10 % 10, peak % 10]) + 0.5) / 10
-    near = np.linalg.norm(chosen - centre, axis=1) < 0.13
+
+    # Shading spreads one paint over several bins, so score each by all the area close to it.
+    def close_to(key: int, reach: float = 0.13) -> np.ndarray:
+        centre = (np.array([key // 100, key // 10 % 10, key % 10]) + 0.5) / 10
+        return np.linalg.norm(chosen - centre, axis=1) < reach
+
+    best = max(np.argsort(votes)[-12:], key=lambda k: weight[close_to(k)].sum())
+    near = close_to(best, 0.2)
     colour = np.average(chosen[near], axis=0, weights=weight[near])
     painted = np.flatnonzero(panel)[near]
     return {
