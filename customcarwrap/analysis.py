@@ -107,12 +107,13 @@ def _surface(mesh: trimesh.Trimesh) -> tuple[np.ndarray, np.ndarray, np.ndarray]
     def sample(image, channels: int) -> np.ndarray | None:
         if image is None:
             return None
-        pixels = np.asarray(image.convert("RGB"), dtype=np.float32)[..., :channels] / 255
+        pixels = np.asarray(image.convert("RGB"))
         height, width = pixels.shape[:2]
         column = np.clip((uv[:, 0] % 1 * width).astype(int), 0, width - 1)
         # trimesh flips V on load, so V=1 is the top row.
         row = np.clip(((1 - uv[:, 1] % 1) * height).astype(int), 0, height - 1)
-        return pixels[row, column]
+        # Only the picked pixels become floats. All of a 4096 px texture would take 200 MB.
+        return pixels[row, column, :channels].astype(np.float32) / 255
 
     colours = sample(getattr(material, "baseColorTexture", None), 3)
     if colours is None:

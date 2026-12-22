@@ -79,6 +79,7 @@ class JobRunner:
         self.cars_dir = cars_dir
         self.generator = generator
         self.cache = cache
+        self.measuring = asyncio.Lock()  # a High model takes about 1 GB, so one at a time
         # Models being made right now: key -> (car making it, set when it's done either way)
         self.building: dict[str, tuple[str, asyncio.Event]] = {}
         self.tasks: dict[str, asyncio.Task] = {}
@@ -213,7 +214,8 @@ class JobRunner:
     async def _finish(self, car: dict, model: Path, progress: Progress, key: str | None) -> None:
         if progress.stage != "reuse":
             progress.measuring()
-        meta = await asyncio.to_thread(analyse, model)
+        async with self.measuring:
+            meta = await asyncio.to_thread(analyse, model)
         if key:  # only now, so a damaged model is never handed out again
             await asyncio.to_thread(self.cache.keep, key, model)
         await self.db.update(car["id"], status="ready", meta=meta, remote=None, error=None)
