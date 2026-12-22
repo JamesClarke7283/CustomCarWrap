@@ -17,6 +17,10 @@ def write_car(path, paint):
     """Painted shell over a lot of black: tyres, cabin and floor outweigh the paint."""
     parts = [block((1.8, 0.6, 4.4), (0, 0.6, 0), 0.25), block((1.5, 0.5, 2.0), (0, 1.1, -0.6), 0.75)]
     parts += [block((1.6, 0.02, 4.2), (0, 0.32 + i * 0.05, 0), 0.75) for i in range(5)]
+    # Generated models also hide dark layers just under the hood and behind the doors.
+    for i in range(6):
+        parts.append(block((1.6, 0.01, 4.2), (0, 0.70 + i * 0.03, 0), 0.75))
+        parts += [block((0.01, 0.55, 4.2), (s * (0.86 - i * 0.03), 0.6, 0), 0.75) for s in (1, -1)]
     skin = Image.new("RGB", (2, 1), "#0a0a0a")
     skin.putpixel((0, 0), paint)
     finish = Image.new("RGB", (2, 1), (0, 100, 0))

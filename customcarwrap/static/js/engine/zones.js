@@ -2,10 +2,11 @@
 // red = body, green = glass, blue = rims. Black is left as it came.
 
 import * as THREE from 'three';
+import { phone } from '../device.js';
 
 export const ZONES = { body: [1, 0, 0], glass: [0, 1, 0], rims: [0, 0, 1], bare: [0, 0, 0] };
 const SIZE = 2048;
-const HISTORY = 8;
+export const HISTORY = phone ? 4 : 8; // each step is a full-size mask
 
 const UNWRAP_VERTEX = (uv) => /* glsl */ `
 ${uv === 'uv1' ? 'attribute vec2 uv1;' : ''}
@@ -102,7 +103,7 @@ export class Zones {
       vertexShader: UNWRAP_VERTEX(this.uv),
       fragmentShader: /* glsl */ `
         uniform sampler2D map, packed; uniform bool hasPacked;
-        uniform vec3 paint; uniform vec2 surface; uniform float tolerance, top, half_; uniform vec4 wheels[2];
+        uniform vec3 paint; uniform vec2 surface, door; uniform float tolerance, top, half_; uniform vec4 wheels[2];
         varying vec3 vP, vN; varying vec2 vMap;
         vec3 lab(vec3 c) {
           vec3 x = mat3(0.4124, 0.2126, 0.0193, 0.3576, 0.7152, 0.1192, 0.1805, 0.0722, 0.9505) * c / vec3(0.9505, 1.0, 1.089);
@@ -129,12 +130,23 @@ export class Zones {
           vec2 hue = lab(c).yz, own = lab(paint).yz;
           bool shaded = hasPacked && light < 0.07 && chroma > 0.1 && length(hue) > 0.05 && abs(finish.x - surface.x) < 0.12 && abs(finish.y - surface.y) < 0.16
             && dot(normalize(hue), normalize(own)) > 0.9 && vP.y < top * 0.68;
-          bool colourMatch = (apart < tolerance && rough < 0.66) || shaded;
+          // Generated paint can run from navy on the doors to bright blue on the roof. Its hue holds.
+          bool sameHue = chroma > 0.15 && length(hue) > max(0.12, chroma * 0.4) && dot(normalize(hue), normalize(own)) > 0.94;
+          bool colourMatch = (apart < tolerance && rough < 0.66) || shaded || sameHue;
           // A pale streak with the paint's own finish is a reflection baked into it. Lamps share
           // that finish, so leave the headlights to colour alone; tail lights are too red to match.
           bool streak = hasPacked && abs(finish.x - surface.x) < 0.11 && abs(finish.y - surface.y) < 0.14
             && light > 0.1 && length(lab(c).yz) < 0.3 && vP.y < top * 0.68 && (vP.x < 1.72 || vP.y < top * 0.4);
           bool aboveBelt = vP.y > top * 0.66 && !roof && !mirror && abs(vP.x) < 2.0;
+          // Black paint, black glass and a black grille share a colour. Around the windows and on the
+          // nose, only count what also has the same finish as the doors.
+          bool black = hasPacked && chroma < 0.1 && lab(paint).x < 0.2;
+          bool lid = n.y > 0.9 && vP.y < top * 0.8;
+          bool nose = vP.x > 1.8 && n.x > 0.4 && vP.y < top * 0.66;
+          if (black && ((aboveBelt && !lid) || nose)) {
+            colourMatch = apart < tolerance * 0.6 && abs(finish.x - door.x) < 0.06 && abs(finish.y - door.y) < 0.1;
+            streak = false;
+          }
           vec3 zone = vec3(0.0);
           bool rubber = light < 0.02 && rough > 0.7;
           // Judged against this car's paint, because some models give glass a mirror finish.
@@ -148,7 +160,7 @@ export class Zones {
       uniforms: {
         map: { value: null }, packed: { value: null }, hasPacked: { value: false },
         paint: { value: new THREE.Color() }, tolerance: { value: 0.3 }, top: { value: 1 }, half_: { value: 1 },
-        surface: { value: new THREE.Vector2() },
+        surface: { value: new THREE.Vector2() }, door: { value: new THREE.Vector2() },
         wheels: { value: [new THREE.Vector4(), new THREE.Vector4()] },
       },
     });
@@ -329,6 +341,7 @@ export class Zones {
       u.top.value = size[1] * 4.5;
       u.half_.value = size[2] * 4.5 * 0.5;
       u.surface.value.fromArray(this.meta.surface ?? [9, 9]);
+      u.door.value.fromArray(this.meta.door ?? this.meta.surface ?? [9, 9]);
       [0, 1].forEach((k) => {
         const w = wheels[k];
         if (w) u.wheels.value[k].set(w.x * 4.5, w.y * 4.5, w.r * 4.5, size[2] * 4.5 * 0.22);

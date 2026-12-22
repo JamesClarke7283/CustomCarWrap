@@ -161,28 +161,42 @@ def _wheels(placed: np.ndarray) -> list[dict]:
     return wheels
 
 
+def _outermost(across: np.ndarray, along: np.ndarray, out: np.ndarray) -> np.ndarray:
+    """Which points have nothing further out in front of them, on a 6 mm grid (car length 1)."""
+    cells = np.round(np.stack([across, along], 1) / 0.006).astype(int)
+    _, cell = np.unique(cells, axis=0, return_inverse=True)
+    cell = cell.ravel()
+    limit = np.full(cell.max() + 1, -np.inf)
+    np.maximum.at(limit, cell, out)
+    return out > limit[cell] - 0.006
+
+
 def _paint(centres, cross, colours, roughness, metalness) -> dict:
     """The colour covering most of the doors and hood.
 
     Those are painted on every car. Counting the whole surface instead lets black win on a dark
-    car, because tyres, grille, cabin and underside add up to more than the paint does.
+    car, because tyres, grille, cabin and underside add up to more than the paint does. So do
+    the dark inner layers that generated models often have just beneath each panel.
 
     Also returns the paint's usual roughness and metalness. Reflections baked into the
-    texture change its colour but not those, which is how the studio recognises them.
+    texture change its colour but not those, which is how the studio recognises them. The doors'
+    own finish comes separately: on a black car it's the only thing that tells paint from glass.
     """
     areas = np.linalg.norm(cross, axis=1)
     facing = cross / np.maximum(areas, 1e-12)[:, None]
     x, y, z = centres.T
     height, half_width = y.max(), np.abs(z).max()
     doors = (
-        (facing[:, 2] * np.sign(z) > 0.75)
+        _outermost(x, y + 10 * (z > 0), np.abs(z))
+        & (facing[:, 2] * np.sign(z) > 0.75)
         & (np.abs(z) > half_width * 0.72)
         & (np.abs(x) < 0.19)
         & (y > height * 0.35)
         & (y < height * 0.6)
     )
     hood = (
-        (facing[:, 1] > 0.75)
+        _outermost(x, z, y)
+        & (facing[:, 1] > 0.75)
         & (np.abs(z) < half_width * 0.7)
         & (x > 0.24)
         & (x < 0.42)
@@ -205,7 +219,11 @@ def _paint(centres, cross, colours, roughness, metalness) -> dict:
     near = close_to(best, 0.2)
     colour = np.average(chosen[near], axis=0, weights=weight[near])
     painted = np.flatnonzero(panel)[near]
+    door = painted[doors[painted]]
+    if len(door) < 50:
+        door = painted
     return {
         "paint": "#" + "".join(f"{round(float(c) * 255):02x}" for c in colour),
         "surface": [float(np.median(roughness[painted])), float(np.median(metalness[painted]))],
+        "door": [float(np.median(roughness[door])), float(np.median(metalness[door]))],
     }
