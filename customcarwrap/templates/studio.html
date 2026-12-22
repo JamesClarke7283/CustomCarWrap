@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% macro slider(name, label, min, max, step, unit='') %}
+<label class="slider"><span>{{ label }}</span><input type="range" name="{{ name }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" data-unit="{{ unit }}"><output></output></label>
+{% endmacro %}
+{% macro choice(name, options, label) %}
+<div class="choice" role="group" aria-label="{{ label }}" data-choice="{{ name }}">
+  {% for value, text in options %}<button type="button" value="{{ value }}">{{ text }}</button>{% endfor %}
+</div>
+{% endmacro %}
+{% block title %}{{ car.name }} - CustomCarWrap{% endblock %}
+{% block body_class %}h-dvh overflow-hidden{% endblock %}
+{% block body %}
+<div id="studio" data-car="{{ car.id }}" data-mine="{{ 'yes' if mine else 'no' }}" class="flex h-dvh flex-col">
+
+  <header class="z-20 flex min-h-14 items-center gap-1 bg-white px-2 sm:gap-2 sm:px-3">
+    <a href="{{ url_for('pages.home') }}" class="icon-btn" title="All cars" aria-label="All cars">{{ icon('back') }}</a>
+    {% if mine %}<input id="car-name" value="{{ car.name }}" maxlength="60" aria-label="Car name" class="min-w-0 flex-1 truncate bg-transparent px-2 py-1.5 text-lg font-semibold hover:bg-liner sm:max-w-72">
+    {% else %}<h1 class="min-w-0 flex-1 truncate px-2 text-lg font-semibold sm:max-w-72">{{ car.name }}</h1>{% endif %}
+    <span id="saved" class="mr-auto hidden text-sm text-slate sm:inline" aria-live="polite"></span>
+    <div data-ready class="flex items-center gap-1 sm:gap-2" hidden>
+      {% if mine %}
+      <button class="icon-btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>{{ icon('undo') }}</button>
+      <button class="icon-btn" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>{{ icon('redo') }}</button>
+      {% endif %}
+      <button class="btn btn-line max-md:size-10 max-md:px-0" id="compare" aria-pressed="false" aria-label="Before and after">{{ icon('split') }}<span class="max-md:hidden">Before and after</span></button>
+      {% if mine %}<button class="btn btn-line max-md:size-10 max-md:px-0" id="share" aria-label="Share">{{ icon('share') }}<span class="max-md:hidden">Share</span></button>
+      {% else %}<button class="btn btn-line" id="copy-car">Make my own copy</button>{% endif %}
+      <button class="btn btn-main max-sm:size-10 max-sm:px-0" id="export" aria-label="Export">{{ icon('down') }}<span class="max-sm:hidden">Export</span></button>
+    </div>
+  </header>
+
+  <div class="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
+    {% if mine %}
+    <aside data-ready hidden class="z-10 flex max-h-[46dvh] min-h-[46dvh] w-full shrink-0 flex-col bg-white lg:max-h-none lg:min-h-0 lg:w-[22.5rem]">
+      <div role="tablist" aria-label="Wrap tools" class="flex shrink-0 px-2 shadow-[0_1px_0_var(--color-seam)]">
+        <button class="tab" role="tab" id="tab-film" aria-controls="film" aria-selected="true">Film</button>
+        <button class="tab" role="tab" id="tab-graphics" aria-controls="graphics" aria-selected="false" tabindex="-1">Images</button>
+        <button class="tab" role="tab" id="tab-trim" aria-controls="trim" aria-selected="false" tabindex="-1">Trim</button>
+        <button class="tab" role="tab" id="tab-extras" aria-controls="extras" aria-selected="false" tabindex="-1">Extras</button>
+      </div>
+
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-10">
+        <!-- Film: one colour over the whole body -->
+        <section id="film" role="tabpanel" aria-labelledby="tab-film" class="grid gap-6">
+          <div>
+            <h2 class="mb-2 font-semibold">Finish</h2>
+            <div id="finishes" class="choice"></div>
+          </div>
+          <div>
+            <div class="mb-3 flex items-baseline justify-between gap-3">
+              <h2 class="font-semibold">Colour</h2>
+              <span id="film-name" class="truncate text-sm text-slate"></span>
+            </div>
+            <div id="swatches" class="deck" role="group" aria-label="Film colours"></div>
+          </div>
+          <div class="grid gap-3">
+            <label class="flex items-center justify-between gap-3 text-sm"><span>Mix your own</span>
+              <span class="flex items-center gap-2"><input id="film-hex" class="field w-28 font-medium uppercase" maxlength="7" spellcheck="false" aria-label="Colour code"><input type="color" id="film-color" class="h-10 w-12" aria-label="Colour picker"></span></label>
+            <label id="film2-row" class="flex items-center justify-between gap-3 text-sm"><span>Shifts to, seen at an angle</span><input type="color" id="film-color2" class="h-10 w-12"></label>
+          </div>
+          <div id="from-image" hidden>
+            <h2 class="mb-3 font-semibold">Colours from your images</h2>
+            <div id="image-palette" class="deck"></div>
+          </div>
+          <button type="button" id="film-off" class="btn btn-line" aria-pressed="false">Show factory paint</button>
+        </section>
+
+        <!-- Images -->
+        <section id="graphics" role="tabpanel" aria-labelledby="tab-graphics" class="grid grid-cols-[minmax(0,1fr)] gap-6" hidden>
+          <div class="grid gap-2">
+            <label class="btn btn-main min-h-12 cursor-pointer text-base has-focus-visible:outline-3 has-focus-visible:outline-tape">{{ icon('image') }}Add images<input id="add-images" type="file" accept="image/*" multiple class="sr-only"></label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" class="btn btn-line" id="add-text">{{ icon('text') }}Lettering</button>
+              <button type="button" class="btn btn-line" id="toggle-patterns" aria-expanded="false" aria-controls="patterns">Patterns</button>
+            </div>
+            <div id="patterns" class="grid grid-cols-4 gap-2 pt-2" hidden></div>
+          </div>
+          <div id="no-layers" class="text-slate">
+            <p>Add a photo, logo or pattern and it goes straight onto the car. Drag it into place, pull a corner to resize it, and stack up to 8.</p>
+          </div>
+          <div id="layers-block" hidden>
+            <h2 class="mb-2 flex justify-between font-semibold">On the car <span id="layer-count" class="text-sm font-normal text-slate"></span></h2>
+            <ul id="layers"></ul>
+          </div>
+          <form id="layer" class="grid grid-cols-[minmax(0,1fr)] gap-5" hidden>
+            <div id="text-fields" class="grid gap-3">
+              <input name="text" class="field" maxlength="40" aria-label="Lettering">
+              {{ choice('font', [('wide','Wide'),('tall','Tall'),('plain','Plain'),('serif','Serif')], 'Typeface') }}
+              {{ choice('plate', [('none','No backing'),('bar','Bar'),('round','Roundel')], 'Backing') }}
+              <div class="flex gap-5 text-sm"><label class="flex items-center gap-2">Letters <input type="color" name="color" class="h-9 w-11"></label><label class="flex items-center gap-2" id="plate-color">Backing <input type="color" name="plateColor" class="h-9 w-11"></label></div>
+            </div>
+            <div id="pattern-fields"><h3 class="mb-2 text-sm font-medium">Pattern colours</h3><div id="pattern-colors" class="flex gap-2"></div></div>
+            <div>
+              <h3 class="mb-2 text-sm font-medium">Where it goes</h3>
+              <div class="choice grid! grid-cols-4" role="group" aria-label="Where it goes" data-choice="mode">
+                <button type="button" value="drape" class="px-1!">Whole car</button><button type="button" value="sides">Sides</button><button type="button" value="hood">Hood</button><button type="button" value="top">Top</button>
+                <button type="button" value="front">Nose</button><button type="button" value="rear">Tail</button><button type="button" value="spot" class="col-span-2">Sticker</button>
+              </div>
+            </div>
+            <div id="fold-row">{{ choice('fold', [('mirror','Mirrored'),('read','Readable'),('sheet','One sheet')], 'How it meets on the roof') }}</div>
+            <div id="side-row">{{ choice('side', [('both','Both sides'),('left','Left only'),('right','Right only')], 'Which side') }}</div>
+            <div class="grid gap-1">
+              {{ slider('w', 'Size', 0.1, 9, 0.01, 'cm') }}
+              {{ slider('rotate', 'Rotate', -180, 180, 1, '°') }}
+              <div data-planar>{{ slider('x', 'Along', -3, 3, 0.01, 'cm') }}</div>
+              <div data-planar>{{ slider('y', 'Across', -3, 3, 0.01, 'cm') }}</div>
+              <div id="reach-row">{{ slider('reach', 'Wrap around', 0, 1, 0.01, '%') }}</div>
+              {{ slider('opacity', 'Opacity', 0, 1, 0.01, '%') }}
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" class="btn btn-line px-2 text-sm" id="fit">Fill area</button>
+              <button type="button" class="btn btn-line px-2 text-sm" id="flip" aria-pressed="false">Flip</button>
+              <button type="button" class="btn btn-line px-2 text-sm" id="center">Centre</button>
+            </div>
+            <label class="flex items-center gap-2.5 text-sm" id="readable-row"><input type="checkbox" name="readable" class="size-4.5 accent-ink"><span>Reads the right way round on both sides</span></label>
+            <label class="flex items-center gap-2.5 text-sm" id="both-row"><input type="checkbox" name="both" class="size-4.5 accent-ink"><span>Put it on the opposite side too</span></label>
+            <details>
+              <summary class="font-medium">Adjust the image</summary>
+              <div class="mt-3 grid gap-4">
+                {{ choice('tile', [('once','Once'),('repeat','Repeat'),('mirror','Mirror')], 'Repeat') }}
+                {{ choice('blend', [('normal','Normal'),('multiply','Multiply'),('screen','Screen'),('overlay','Overlay')], 'Blend with the film') }}
+                <div class="grid gap-1">
+                  {{ slider('brightness', 'Brightness', -0.6, 0.6, 0.01, '±') }}
+                  {{ slider('contrast', 'Contrast', -0.8, 1, 0.01, '±') }}
+                  {{ slider('saturation', 'Saturation', -1, 1, 0.01, '±') }}
+                  {{ slider('hue', 'Hue', -180, 180, 1, '°') }}
+                  {{ slider('knockout', 'Remove white', 0, 1, 0.01, '%') }}
+                </div>
+                <button type="button" class="btn btn-line text-sm" id="reset-adjust">Reset adjustments</button>
+              </div>
+            </details>
+          </form>
+        </section>
+
+        <!-- Trim: which surfaces take vinyl -->
+        <section id="trim" role="tabpanel" aria-labelledby="tab-trim" class="grid gap-6" hidden>
+          <p class="text-sm text-slate">The coloured areas are what gets covered. Fix anything the car was read wrong on, then go back to Film.</p>
+          <div>
+            <h2 class="mb-2 font-semibold">Mark as</h2>
+            <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Mark as" data-choice="zone">
+              {% for value, text, tone in [('body','Wrapped body','#ff9d1f'),('glass','Windows','#3b8cff'),('rims','Wheels','#1f9d63'),('bare','Leave bare','#aab4ba')] %}
+              <button type="button" value="{{ value }}" class="btn btn-line justify-start px-3 text-sm"><span class="size-3.5 rounded-full" style="background:{{ tone }}"></span>{{ text }}</button>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="grid gap-3">
+            <h2 class="font-semibold">Tool</h2>
+            <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Tool" data-choice="tool">
+              <button type="button" value="fill" class="btn btn-line text-sm">{{ icon('fill') }}Fill area</button>
+              <button type="button" value="brush" class="btn btn-line text-sm">{{ icon('brush') }}Brush</button>
+            </div>
+            <div id="brush-row">{{ slider('brush', 'Brush size', 0.02, 0.5, 0.01, 'cm') }}</div>
+            <label class="flex items-center gap-2.5 text-sm" id="mirror-row"><input type="checkbox" id="mirror" checked class="size-4.5 accent-ink">Brush both sides at once</label>
+          </div>
+          <div class="grid gap-3" id="detect-block">
+            <h2 class="font-semibold">Find the paint again</h2>
+            <div class="flex items-center justify-between gap-3 text-sm"><span class="flex items-center gap-2">Paint colour <input type="color" id="paint-color" class="h-9 w-11" aria-label="Paint colour"></span>
+              <button type="button" class="btn btn-line text-sm" id="pick-paint" aria-pressed="false">{{ icon('pick') }}Pick from car</button></div>
+            {{ slider('tolerance', 'Match', 0.05, 0.8, 0.01, '%') }}
+            <button type="button" class="btn btn-line" id="detect">Find paint, windows and wheels</button>
+          </div>
+          <div class="grid gap-2" id="facing-block">
+            <h2 class="font-semibold">Front and back swapped?</h2>
+            <button type="button" class="btn btn-line" id="turn-round">Turn the car round</button>
+          </div>
+        </section>
+
+        <!-- Extras -->
+        <section id="extras" role="tabpanel" aria-labelledby="tab-extras" class="grid gap-7" hidden>
+          <div><h2 class="mb-2 font-semibold">Window tint</h2>{{ slider('tint', 'Darkness', 0, 1, 0.01, '%') }}</div>
+          <div class="grid gap-3">
+            <h2 class="font-semibold">Wheels</h2>
+            <div class="flex items-center gap-3"><button type="button" class="btn btn-line flex-1" id="wheels-on" aria-pressed="false">Recolour wheels</button><input type="color" id="wheel-color" class="h-10 w-12" aria-label="Wheel colour"></div>
+            <div id="wheel-finish">{{ choice('wheelFinish', [('gloss','Gloss'),('satin','Satin'),('matte','Matte'),('metallic','Metallic'),('chrome','Chrome')], 'Wheel finish') }}</div>
+          </div>
+          <div><h2 class="mb-2 font-semibold">Lighting</h2><div id="rooms" class="choice" role="group" aria-label="Lighting" data-choice="room"></div></div>
+          <div class="grid gap-3">
+            <h2 class="font-semibold">How much vinyl</h2>
+            <label class="flex items-center justify-between text-sm">Real length of the car, in metres <input id="car-length" type="number" min="2" max="9" step="0.01" class="field w-24"></label>
+            <label class="flex items-center justify-between text-sm">Film price per m², optional <input id="film-price" type="number" min="0" max="999" step="0.5" class="field w-24"></label>
+            <dl id="estimate" class="grid gap-1.5 bg-liner p-4 text-sm"></dl>
+            <p class="text-sm text-slate">A rough guide. Film is cut in rectangles, so you order about 2.4 times the surface. Have an installer measure before you buy.</p>
+          </div>
+        </section>
+      </div>
+    </aside>
+    {% endif %}
+
+    <main class="stage relative min-h-0 flex-1 overflow-hidden" id="stage" data-room="studio">
+      <canvas id="view" class="absolute inset-0" aria-label="3D view of the car. Drag to look around, scroll to zoom." tabindex="0"></canvas>
+      {% if mine %}<svg id="handles" class="handles" hidden></svg>{% endif %}
+
+      <div id="split" class="pointer-events-none absolute inset-x-0 bottom-20 z-10 grid justify-items-center px-6" hidden>
+        <label class="pointer-events-auto grid w-full max-w-md grid-cols-[auto_1fr_auto] items-center gap-3 bg-white px-4 py-2 text-sm font-medium">Before<input type="range" min="-2.35" max="2.35" step="0.01" value="0" aria-label="Before and after split">After</label>
+      </div>
+
+      <div data-ready hidden class="absolute inset-x-0 bottom-3 z-10 flex flex-wrap items-center justify-center gap-2 px-3">
+        {% if mine %}
+        <div id="grab" class="choice" role="group" aria-label="Dragging on the car" data-choice="grab" hidden>
+          <button type="button" value="move">Move image</button><button type="button" value="look">Look around</button>
+        </div>
+        {% endif %}
+        <div class="choice" role="group" aria-label="View" id="views">
+          <button type="button" value="hero">3/4</button><button type="button" value="front">Front</button><button type="button" value="right">Right</button><button type="button" value="left">Left</button><button type="button" value="rear">Rear</button><button type="button" value="top">Top</button>
+          <button type="button" id="spin" class="grid! place-items-center" aria-pressed="false" aria-label="Spin the car" title="Spin the car"><span class="block size-4.5">{{ icon('spin') }}</span></button>
+        </div>
+      </div>
+
+      <!-- Building -->
+      <div id="building" class="absolute inset-0 z-20 overflow-hidden bg-ink text-white">
+        <canvas id="cloud" class="absolute inset-0 size-full"></canvas>
+        <div class="absolute inset-x-0 bottom-0 grid gap-4 bg-gradient-to-t from-ink via-ink/80 to-transparent px-6 pt-24 pb-8 sm:px-12 sm:pb-12">
+          <div id="percent" class="stretched text-[clamp(4rem,13vw,10rem)] leading-[0.8]! tabular-nums" style="font-stretch:50%" aria-hidden="true">0%</div>
+          <p id="stage-label" class="text-xl font-medium sm:text-2xl" role="status">Opening the car</p>
+          <div id="bar" class="relative h-2 bg-white/20" role="progressbar" aria-label="Building your car" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="absolute inset-y-0 left-0 w-full origin-left bg-squeegee" style="scale:0 1"></div>
+            <div class="absolute -top-3 -ml-1.5 h-8 w-3 rounded-sm bg-white" style="left:0"></div>
+          </div>
+          <p id="stage-note" class="min-h-6 text-sm text-white/70"></p>
+        </div>
+      </div>
+
+      <div id="failed" class="absolute inset-0 z-20 grid content-center justify-items-start gap-5 bg-bay px-8 sm:px-16" hidden>
+        <h2 class="stretched text-3xl">This one didn't build</h2>
+        <p id="failed-why" class="max-w-lg text-lg"></p>
+        <div class="flex flex-wrap gap-2">{% if mine %}<button class="btn btn-main" id="retry">Try again</button>{% endif %}<a class="btn btn-line" href="{{ url_for('pages.home') }}">Use another photo</a></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<template id="icon-eye">{{ icon('eye') }}</template>
+<template id="icon-shut">{{ icon('shut') }}</template>
+<dialog id="export-dialog">
+  <div class="grid gap-5 p-6">
+    <h2 class="text-xl font-semibold">Export</h2>
+    <div class="grid gap-3">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <label class="flex items-center gap-2"><input type="checkbox" id="export-clear" class="size-4.5 accent-ink">Transparent background</label>
+        <label class="flex items-center gap-2"><input type="checkbox" id="export-4k" class="size-4.5 accent-ink">4K</label>
+      </div>
+      <button class="btn btn-main" data-export="image">Picture of this view</button>
+      <button class="btn btn-line" data-export="sheet">Proof sheet with every side</button>
+      <button class="btn btn-line" data-export="video">Turntable video, 8 seconds</button>
+      <button class="btn btn-line" data-export="model">3D model with the wrap on (GLB)</button>
+    </div>
+    <p id="export-status" class="min-h-5 text-sm text-slate" role="status"></p>
+    <div class="flex justify-end"><button class="btn btn-line" data-close>Close</button></div>
+  </div>
+</dialog>
+<dialog id="share-dialog">
+  <div class="grid gap-4 p-6">
+    <h2 class="text-xl font-semibold">Share this wrap</h2>
+    <p class="text-slate">Anyone with the link can look around the car and copy the design. They can't change yours or see your photo.</p>
+    <input id="share-link" class="field" readonly aria-label="Link">
+    <div class="flex justify-end gap-2"><button class="btn btn-line" data-close>Close</button><button class="btn btn-main" id="copy-link">Copy link</button></div>
+  </div>
+</dialog>
+<script type="module" src="{{ url_for('static', filename='js/studio.js') }}"></script>
+{% endblock %}

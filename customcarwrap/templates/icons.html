@@ -1,0 +1,20 @@
+{% macro icon(name) %}
+{%- set paths = {
+ 'undo': '<path d="M9 7 4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2"/>',
+ 'redo': '<path d="m15 7 5 5-5 5M20 12H10a5 5 0 0 0 0 10h2"/>',
+ 'back': '<path d="m14 6-6 6 6 6"/>',
+ 'split': '<path d="M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
+ 'share': '<path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/>',
+ 'down': '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',
+ 'spin': '<path d="M20 12a8 3.2 0 1 1-4-2.8M16 5.5l.4 3.8-3.8.4"/>',
+ 'image': '<path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="9" r="1.2"/>',
+ 'text': '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
+ 'brush': '<path d="M4 20c4 0 5-1.500 5-4l-1-1c-3 0-4 2-4 5zM9 15 19 4l1 1L10 16"/>',
+ 'fill': '<path d="m5 13 7-8 7 7-7 8zM9 3l3 3M5 13h13M21 16v3"/>',
+ 'pick': '<path d="m14 6 4 4M12 8l4 4-9 9H3v-4zM15 5l2-2 4 4-2 2"/>',
+ 'hand': '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+ 'eye': '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.500"/>',
+ 'shut': '<path d="M4 9c2 3 5 4.500 8 4.500S18 12 20 9M5 14l1.500-2M12 17v-3M19 14l-1.500-2"/>',
+} -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ paths[name]|safe }}</svg>
+{%- endmacro %}

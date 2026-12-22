@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Not found - CustomCarWrap{% endblock %}
+{% block body %}
+<main class="mx-auto grid min-h-dvh max-w-xl content-center gap-5 px-6">
+  <h1 class="stretched text-4xl">No car parked here</h1>
+  <p class="text-slate">The link is wrong, or its owner deleted this car.</p>
+  <p><a class="btn btn-main" href="{{ url_for('pages.home') }}">Wrap a car</a></p>
+</main>
+{% endblock %}

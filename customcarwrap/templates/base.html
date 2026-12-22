@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}CustomCarWrap{% endblock %}</title>
+  <meta name="description" content="Turn a photo of your car into a 3D model and try vinyl wraps on it.">
+  <link rel="icon" href="{{ url_for('static', filename='img/icon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/anybody-latin-standard-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script type="importmap" nonce="{{ g.nonce }}">
+  {"imports": {
+    "three": "{{ url_for('static', filename='vendor/three/three.module.js') }}",
+    "three/addons/": "{{ url_for('static', filename='vendor/three/addons/') }}"
+  }}
+  </script>
+  {% block head %}{% endblock %}
+</head>
+<body class="font-sans antialiased {% block body_class %}{% endblock %}">
+  {% block body %}{% endblock %}
+  <div id="toasts" class="pointer-events-none fixed inset-x-0 bottom-6 z-50 grid justify-items-center gap-2 px-4" role="status" aria-live="polite"></div>
+</body>
+</html>

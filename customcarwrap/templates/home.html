@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}CustomCarWrap: try a wrap on your own car{% endblock %}
+{% block body %}
+<main>
+  <section class="stage relative flex min-h-dvh flex-col overflow-hidden" data-room="studio">
+    <div id="hero-stage" class="absolute inset-0" aria-hidden="true"><canvas></canvas></div>
+
+    <div class="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-[46vw] px-5 py-6 sm:gap-10 sm:px-10 sm:py-9">
+      <h1 class="stretched stretch-in max-w-[17ch] text-balance text-[clamp(1.9rem,4.5vw,4.6rem)]">Try the wrap before you buy the vinyl</h1>
+
+      <div class="grid items-end gap-6 lg:grid-cols-[minmax(0,27rem)_minmax(0,19rem)] lg:justify-between">
+        <form id="upload" class="pointer-events-auto bg-white p-5 shadow-[0_18px_40px_-18px_rgb(20_32_42/0.45)]" {% if not can_generate %}aria-disabled="true"{% endif %}>
+          <label id="drop" class="grid min-h-32 cursor-pointer grid-cols-[minmax(0,1fr)] content-center gap-1 border-2 border-dashed border-seam px-4 py-5 text-center has-focus-visible:outline-3 has-focus-visible:outline-tape data-over:border-ink data-over:bg-[#fff2cc]">
+            <input id="photo" type="file" accept="image/*" class="sr-only" {% if not can_generate %}disabled{% endif %}>
+            <span id="drop-title" class="max-w-full truncate text-lg font-semibold">Add a photo of your car</span>
+            <span id="drop-hint" class="text-sm text-slate">Drop it here, paste it, or click to browse</span>
+          </label>
+          <div id="chosen" class="mt-4 grid gap-4" hidden>
+            <fieldset>
+              <legend class="mb-1.5 text-sm font-medium">Detail</legend>
+              <div class="choice" data-choice="quality">
+                <button type="button" value="draft" aria-pressed="false">Draft</button>
+                <button type="button" value="standard" aria-pressed="true">Standard</button>
+                <button type="button" value="high" aria-pressed="false">High</button>
+              </div>
+            </fieldset>
+            <button class="btn btn-main min-h-12 w-full text-lg">Build my car in 3D</button>
+          </div>
+          <p id="upload-error" class="mt-3 text-sm font-medium text-stop" role="alert" hidden></p>
+          <p class="mt-3 text-sm text-slate">
+            {% if can_generate %}Takes about a minute. Your photo is sent to fal.ai to build the model.
+            {% else %}Photo uploads are off until the server has a fal.ai key.{% endif %}
+            <button type="button" id="sample" class="font-semibold text-ink underline underline-offset-2">Use the sample car</button>
+          </p>
+        </form>
+
+        <div class="pointer-events-auto hidden sm:block">
+          <div id="hero-deck" class="grid grid-cols-8 gap-1.5" role="group" aria-label="Wrap the car on this page"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {% if cars %}
+  <section class="bg-white px-5 py-14 sm:px-10">
+    <h2 class="stretched text-2xl">Your cars</h2>
+    <ul id="cars" class="mt-6 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-5 gap-y-8">
+      {% for car in cars %}
+      <li data-car="{{ car.id }}">
+        <a href="{{ url_for('pages.studio', car_id=car.id) }}" class="group block">
+          <span class="stage block aspect-3/2 overflow-hidden">
+            {% if car.thumb %}<img src="{{ url_for('api.thumb', car_id=car.id) }}?v={{ (car.updated * 1000)|int }}" alt="" class="size-full object-cover" loading="lazy">
+            {% elif not car.sample %}<img src="{{ url_for('api.photo', car_id=car.id) }}" alt="" class="size-full object-cover opacity-70 grayscale" loading="lazy">{% endif %}
+          </span>
+          <span class="mt-2 block truncate font-semibold group-hover:underline">{{ car.name }}</span>
+        </a>
+        <div class="flex items-center justify-between text-sm text-slate">
+          <span>{% if car.status == 'ready' %}Ready to wrap{% elif car.status == 'failed' %}<span class="text-stop">Build failed</span>{% else %}Building{% endif %}</span>
+          <button type="button" class="py-1 underline underline-offset-2 hover:text-stop" data-delete="{{ car.name }}">Delete</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="grid gap-10 bg-ink px-5 py-14 text-white sm:px-10 lg:grid-cols-[1fr_1.6fr]">
+    <h2 class="stretched max-w-[14ch] text-2xl">The photo decides how good the model is</h2>
+    <ul class="grid gap-x-10 gap-y-6 text-lg sm:grid-cols-2">
+      <li><strong class="block">Stand at a front corner</strong><span class="text-white/75">One shot then shows the nose, a full side and both wheels.</span></li>
+      <li><strong class="block">Get the whole car in</strong><span class="text-white/75">Bumpers and mirrors cut off by the frame come back guessed.</span></li>
+      <li><strong class="block">Pick even light</strong><span class="text-white/75">Hard shadows and strong reflections end up baked into the paint.</span></li>
+      <li><strong class="block">Expect the far side to be invented</strong><span class="text-white/75">The AI fills in what your camera didn't see, so check it before you order.</span></li>
+    </ul>
+  </section>
+
+  <footer class="flex flex-wrap gap-x-6 gap-y-2 px-5 py-6 text-sm text-slate sm:px-10">
+    <span>Sample car: <a class="underline" href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" rel="noreferrer">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a class="underline" href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>, parts merged</span>
+    <span>3D models by TRELLIS.2</span>
+  </footer>
+</main>
+
+<dialog id="confirm-delete">
+  <form method="dialog" class="grid gap-4 p-6">
+    <h2 class="text-xl font-semibold">Delete <span data-name></span>?</h2>
+    <p class="text-slate">The model, its design and your photo are removed for good. Shared links stop working.</p>
+    <div class="flex justify-end gap-2"><button class="btn btn-line" value="no">Keep it</button><button class="btn bg-stop text-white" value="yes">Delete car</button></div>
+  </form>
+</dialog>
+<script type="module" src="{{ url_for('static', filename='js/home.js') }}"></script>
+{% endblock %}
