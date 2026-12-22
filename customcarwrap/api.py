@@ -110,9 +110,15 @@ async def create():
         raise Refused("Unknown quality setting.")
     photo = await asyncio.to_thread(images.car_photo, data)
     car_id = secrets.token_urlsafe(16)
-    await claim(car_id)
     folder(car_id).mkdir()
     (folder(car_id) / "photo.jpg").write_bytes(photo)
+    try:
+        # A photo already built at this quality is reused, and doesn't count towards the limit.
+        if not jobs.is_free({"id": car_id, "quality": quality}):
+            await claim(car_id)
+    except Refused:
+        shutil.rmtree(folder(car_id), True)
+        raise
     await current_app.db.insert(
         id=car_id,
         owner=g.owner,
@@ -160,7 +166,7 @@ async def retry(car_id: str):
     if car["status"] != "failed" or not current_app.jobs.available:
         raise Refused("There's nothing to retry.", 409)
     # A model that already downloaded only needs analysing again, which is free.
-    if not (folder(car_id) / "model.glb").exists():
+    if not current_app.jobs.is_free(car):
         await claim(car_id)
     await current_app.db.update(
         car_id, status="queued", error=None, remote=None, created=time.time()
@@ -179,8 +185,10 @@ async def rename(car_id: str):
 
 @api.delete("/<car_id>")
 async def remove(car_id: str):
-    await owned(car_id)
+    car = await owned(car_id)
     current_app.jobs.cancel(car_id)
+    if request.args.get("model") == "1" and not car["sample"]:
+        current_app.jobs.forget_model(car)
     await current_app.db.delete(car_id)
     await asyncio.to_thread(shutil.rmtree, folder(car_id), True)
     return "", 204

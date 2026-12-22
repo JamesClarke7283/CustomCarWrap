@@ -2,6 +2,13 @@
 @source "../templates";
 @source "../static/js";
 
+/* Tools beside the car: a desktop, or a phone held sideways. Otherwise they sit under it. */
+@custom-variant side {
+  @media (min-width: 64rem), (orientation: landscape) and (max-height: 32rem) and (min-width: 30rem) { @slot; }
+}
+@custom-variant short (@media (orientation: landscape) and (max-height: 32rem) and (min-width: 30rem));
+@custom-variant touch (@media (pointer: coarse));
+
 @font-face {
   font-family: "Anybody";
   src: url("../fonts/anybody-latin-standard-normal.woff2") format("woff2");
@@ -32,7 +39,8 @@
 }
 
 @layer base {
-  html { color: var(--color-ink); background: var(--color-bay); }
+  html { color: var(--color-ink); background: var(--color-bay); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  button, label, summary, [role="tab"] { touch-action: manipulation; }
   :focus-visible { outline: 3px solid var(--color-tape); outline-offset: 2px; }
   button, select, input[type="range"], input[type="color"], label[for], summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; opacity: 0.45; }
@@ -52,6 +60,7 @@
   .btn[aria-pressed="true"], .btn-line[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
   .icon-btn { @apply inline-grid size-9 shrink-0 place-items-center; border-radius: 3px; }
   .icon-btn:hover:not(:disabled) { background: var(--color-liner); }
+  .icon-btn.mini { @apply size-7.5 text-base; }
   .icon-btn svg, .btn svg { width: 1.15rem; height: 1.15rem; flex: none; }
 
   /* Segmented choice, used for anything with 2 to 5 options */
@@ -81,7 +90,7 @@
     -webkit-mask: var(--hole); mask: var(--hole); transition: translate 0.16s;
   }
   .chip::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--sheen, none); box-shadow: inset 0 0 0 1px rgb(20 32 42 / 0.16); }
-  .chip:hover { translate: 0 -3px; }
+  @media (hover: hover) { .chip:hover { translate: 0 -3px; } }
   .chip[aria-pressed="true"] { translate: 0 -7px; }
   .chip[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2.5px var(--color-ink), inset 0 0 0 4px #fff; }
   .chip:focus-visible { -webkit-mask: none; mask: none; }
@@ -104,7 +113,11 @@
   .stage[data-room="night"] { --near: #30363c; --far: #191c1f; }
   .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
-  .layer-row { @apply flex items-center py-1.5 pr-1 pl-1.5; border-radius: 3px; }
+  /* With the tools pulled right up there is only room for the car */
+  #stage { container-type: size; }
+  @container (max-height: 12rem) { #views { display: none; } }
+
+  .layer-row { @apply flex flex-wrap items-center py-1.5 pr-1 pl-1.5; border-radius: 3px; }
   .layer-row[aria-current="true"] { background: #fff2cc; }
   .thumb-checks { background: repeating-conic-gradient(#d4dadd 0 25%, #fff 0 50%) 0 0 / 12px 12px; }
 
@@ -114,11 +127,38 @@
   .handles line { stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 1.5px rgb(20 32 42 / 0.9)); }
   .handles .grip { fill: var(--color-squeegee); stroke: var(--color-ink); stroke-width: 1.75; pointer-events: all; cursor: nwse-resize; }
   .handles .turn { cursor: grab; }
-  .handles .reach-area { fill: transparent; stroke: none; pointer-events: all; }
+  .handles .reach { fill: transparent; pointer-events: all; }
+
+  /* Keep clear of notches and the home bar */
+  .safe-x { padding-left: max(var(--gap, 0px), env(safe-area-inset-left)); padding-right: max(var(--gap, 0px), env(safe-area-inset-right)); }
+  .safe-b { padding-bottom: max(var(--gap-b, 0px), env(safe-area-inset-bottom)); }
 
   dialog { margin: auto; padding: 0; border: 0; border-radius: 4px; color: inherit; max-width: min(30rem, calc(100vw - 2rem)); width: 100%; }
   dialog::backdrop { background: rgb(20 32 42 / 0.5); }
   .toast { animation: rise 0.2s both; }
+
+  /* Dialogs come up from the bottom edge, under the thumb */
+  @media (max-width: 40rem) {
+    dialog { margin: auto 0 0; max-width: 100vw; border-radius: 10px 10px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+    dialog[open] { animation: rise 0.2s both; }
+  }
+
+  /* Everything a finger has to hit is at least 44px */
+  @media (pointer: coarse) {
+    .btn, .field { min-height: 2.75rem; }
+    .icon-btn { width: 2.75rem; height: 2.75rem; }
+    .choice button { min-height: 2.75rem; }
+    .deck { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+    input[type="color"] { height: 2.75rem; min-width: 3rem; }
+    label:has(> input[type="checkbox"]), summary { min-height: 2.75rem; }
+    summary { padding-block: 0.6rem; }
+    input[type="range"] { height: 2.75rem; }
+    input[type="range"]::-webkit-slider-thumb { width: 16px; height: 30px; margin-top: -13px; border-radius: 3px; }
+    input[type="range"]::-moz-range-thumb { width: 14px; height: 28px; border-radius: 3px; }
+    /* Five buttons and a name don't fit on one line, so the chosen image opens a second one. */
+    .layer-row .icon-btn.mini { flex: 1; width: auto; height: 2.75rem; }
+    .layer-row:not([aria-current="true"]) .mini { display: none; }
+  }
 }
 
 @keyframes stretch-in { from { font-stretch: 50%; } to { font-stretch: 150%; } }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 import os
 import secrets
 from pathlib import Path
@@ -9,12 +10,14 @@ from pathlib import Path
 from dotenv import load_dotenv
 from quart import Quart, g, jsonify, render_template, request
 
+from .cache import ModelCache
 from .db import Database
 from .generation import FalTrellis
 from .jobs import JobRunner
 
 ROOT = Path(__file__).resolve().parent.parent
 OWNER_COOKIE = "ccw_owner"
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 def create_app(config: dict | None = None) -> Quart:
@@ -24,6 +27,7 @@ def create_app(config: dict | None = None) -> Quart:
         DATA_DIR=os.environ.get("DATA_DIR", str(ROOT / "instance")),
         FAL_KEY=os.environ.get("FAL_KEY", ""),
         MAX_GENERATIONS_PER_DAY=int(os.environ.get("MAX_GENERATIONS_PER_DAY", "25")),
+        MODEL_CACHE_MB=int(os.environ.get("MODEL_CACHE_MB", "2000")),
         SECURE_COOKIES=os.environ.get("SECURE_COOKIES", "0") == "1",
         MAX_CONTENT_LENGTH=25 * 1024 * 1024,
         SEND_FILE_MAX_AGE_DEFAULT=0,  # revalidate, so an update reaches open browsers
@@ -37,7 +41,8 @@ def create_app(config: dict | None = None) -> Quart:
     generator = app.config.get("GENERATOR")
     if generator is None and app.config["FAL_KEY"]:
         generator = FalTrellis(app.config["FAL_KEY"])
-    app.jobs = JobRunner(app.db, app.cars_dir, generator)
+    cache = ModelCache(data_dir / "models", app.config["MODEL_CACHE_MB"] * 1_000_000)
+    app.jobs = JobRunner(app.db, app.cars_dir, generator, cache)
 
     from .api import api
     from .pages import pages
@@ -47,6 +52,7 @@ def create_app(config: dict | None = None) -> Quart:
 
     @app.before_serving
     async def startup() -> None:
+        await app.jobs.keep_existing()
         await app.jobs.resume()
 
     @app.after_serving

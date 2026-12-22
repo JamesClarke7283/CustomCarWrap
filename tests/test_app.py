@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import os
 
 import numpy as np
 import pytest
@@ -10,14 +11,15 @@ from PIL import Image
 from quart.datastructures import FileStorage
 
 from customcarwrap import create_app
+from customcarwrap.cache import ModelCache
 from customcarwrap.generation import GenerationError
 
 HEADERS = {"X-CCW": "1"}
 
 
-def picture(size=(640, 480), fmt="JPEG", mode="RGB") -> bytes:
+def picture(size=(640, 480), fmt="JPEG", mode="RGB", colour="navy") -> bytes:
     out = io.BytesIO()
-    Image.new(mode, size, "navy").save(out, fmt)
+    Image.new(mode, size, colour).save(out, fmt)
     return out.getvalue()
 
 
@@ -80,9 +82,11 @@ async def app(tmp_path, generator):
         yield app
 
 
-async def upload(client, data=None, headers=HEADERS):
+async def upload(client, data=None, headers=HEADERS, quality="standard"):
     photo = FileStorage(io.BytesIO(data or picture()), filename="car.jpg")
-    return await client.post("/api/cars", files={"photo": photo}, headers=headers)
+    return await client.post(
+        "/api/cars", files={"photo": photo}, form={"quality": quality}, headers=headers
+    )
 
 
 async def settled(client, car_id):
@@ -144,10 +148,114 @@ async def test_failure_is_explained_and_can_be_retried(app, generator):
 
 async def test_daily_cap_stops_paid_runs(app, generator):
     client = app.test_client()
-    codes = [(await upload(client)).status_code for _ in range(3)]
+    photos = [picture(colour=c) for c in ("red", "green", "blue")]
+    codes = [(await upload(client, photo)).status_code for photo in photos]
     assert codes == [201, 201, 429]
     await asyncio.sleep(0.05)
     assert generator.submitted == 2
+
+
+async def build(client, *args, **kwargs):
+    return await settled(client, (await (await upload(client, *args, **kwargs)).get_json())["id"])
+
+
+async def test_same_photo_and_quality_is_only_paid_for_once(app, generator):
+    client, stranger = app.test_client(), app.test_client()
+    first = await build(client)
+    again = await build(client)
+    theirs = await build(stranger)
+    assert generator.submitted == 1
+    assert first["status"] == again["status"] == theirs["status"] == "ready"
+    assert len({first["id"], again["id"], theirs["id"]}) == 3
+    assert again["meta"] == first["meta"]
+    # The same picture saved as another file type decodes to the same pixels.
+    assert (await build(client, picture(fmt="PNG")))["status"] == "ready"
+    assert generator.submitted == 1
+    # Another quality is another model, and another photo is another car.
+    assert (await build(client, quality="draft"))["quality"] == "draft"
+    assert generator.submitted == 2
+    # The daily limit of 2 is used up, but reuse is still allowed.
+    assert (await upload(client, picture(colour="red"))).status_code == 429
+    assert (await build(client, quality="draft"))["status"] == "ready"
+    assert generator.submitted == 2
+
+
+async def test_same_photo_twice_at_once_shares_one_build(app, generator):
+    generator.release.clear()
+    client = app.test_client()
+    sent = await asyncio.gather(*(upload(client) for _ in range(2)))
+    ids = [(await response.get_json())["id"] for response in sent]
+    await asyncio.sleep(0.1)
+    generator.release.set()
+    assert [(await settled(client, i))["status"] for i in ids] == ["ready", "ready"]
+    assert generator.submitted == 1
+
+
+async def test_shared_build_that_fails_can_be_retried(app, generator):
+    generator.release.clear()
+    client = app.test_client()
+    ids = [(await (await upload(client)).get_json())["id"] for _ in range(2)]
+    await asyncio.sleep(0.1)
+    assert (await client.delete(f"/api/cars/{ids[0]}", headers=HEADERS)).status_code == 204
+    assert (await settled(client, ids[1]))["status"] == "failed"
+    generator.release.set()
+    await asyncio.sleep(0.05)
+    assert (await client.post(f"/api/cars/{ids[1]}/retry", headers=HEADERS)).status_code == 200
+    assert (await settled(client, ids[1]))["status"] == "ready"
+    assert generator.submitted == 2
+
+
+async def test_deleting_a_car_keeps_its_model_unless_asked(app, generator):
+    client = app.test_client()
+    car = await build(client)
+    await client.delete(f"/api/cars/{car['id']}", headers=HEADERS)
+    car = await build(client)
+    assert generator.submitted == 1
+    other = await build(client)
+    await client.delete(f"/api/cars/{car['id']}?model=1", headers=HEADERS)
+    assert not list(app.jobs.cache.folder.iterdir())
+    assert (await client.get(f"/api/cars/{other['id']}/model.glb")).status_code == 200
+    await build(client)
+    assert generator.submitted == 2
+
+
+async def test_cache_can_be_turned_off(tmp_path, generator):
+    config = {"DATA_DIR": str(tmp_path), "GENERATOR": generator, "MODEL_CACHE_MB": 0}
+    async with create_app(config).test_app() as running:
+        client = running.test_client()
+        assert [(await build(client))["status"] for _ in range(2)] == ["ready", "ready"]
+    assert generator.submitted == 2
+
+
+async def test_damaged_models_are_not_reused(app, generator, monkeypatch):
+    client = app.test_client()
+    with monkeypatch.context() as patch:
+        patch.setitem(globals(), "car_glb", lambda: b"not a model")
+        assert (await build(client))["status"] == "failed"
+    assert (await build(client))["status"] == "ready"
+    assert generator.submitted == 2
+
+
+async def test_cars_from_before_the_cache_are_reused(tmp_path, generator):
+    config = {"DATA_DIR": str(tmp_path), "GENERATOR": generator}
+    async with create_app(config).test_app() as running:
+        await build(running.test_client())
+    for file in (tmp_path / "models").iterdir():
+        file.unlink()
+    async with create_app(config).test_app() as running:
+        assert (await build(running.test_client()))["status"] == "ready"
+    assert generator.submitted == 1
+
+
+async def test_cache_stays_under_its_limit(tmp_path):
+    cache = ModelCache(tmp_path / "models", 250)
+    model = tmp_path / "model.glb"
+    for i in range(4):
+        model.unlink(missing_ok=True)
+        model.write_bytes(bytes([i]) * 100)
+        os.utime(model, (i, i))
+        cache.keep(str(i), model)
+    assert [cache.has(str(i)) for i in range(4)] == [False, False, True, True]
 
 
 @pytest.mark.parametrize("data", [b"not an image", picture((100, 100))])

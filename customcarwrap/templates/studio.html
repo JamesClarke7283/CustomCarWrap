@@ -9,30 +9,34 @@
 </div>
 {% endmacro %}
 {% block title %}{{ car.name }} - CustomCarWrap{% endblock %}
-{% block body_class %}h-dvh overflow-hidden{% endblock %}
+{% block theme %}#ffffff{% endblock %}
+{% block body_class %}h-dvh overflow-hidden overscroll-none{% endblock %}
 {% block body %}
 <div id="studio" data-car="{{ car.id }}" data-mine="{{ 'yes' if mine else 'no' }}" class="flex h-dvh flex-col">
 
-  <header class="z-20 flex min-h-14 items-center gap-1 bg-white px-2 sm:gap-2 sm:px-3">
+  <header class="safe-x relative z-20 flex min-h-14 items-center gap-1 bg-white [--gap:0.5rem] sm:gap-2 sm:[--gap:0.75rem] short:min-h-12">
     <a href="{{ url_for('pages.home') }}" class="icon-btn" title="All cars" aria-label="All cars">{{ icon('back') }}</a>
     {% if mine %}<input id="car-name" value="{{ car.name }}" maxlength="60" aria-label="Car name" class="min-w-0 flex-1 truncate bg-transparent px-2 py-1.5 text-lg font-semibold hover:bg-liner sm:max-w-72">
     {% else %}<h1 class="min-w-0 flex-1 truncate px-2 text-lg font-semibold sm:max-w-72">{{ car.name }}</h1>{% endif %}
     <span id="saved" class="mr-auto hidden text-sm text-slate sm:inline" aria-live="polite"></span>
     <div data-ready class="flex items-center gap-1 sm:gap-2" hidden>
       {% if mine %}
-      <button class="icon-btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>{{ icon('undo') }}</button>
-      <button class="icon-btn" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>{{ icon('redo') }}</button>
+      <div class="flex max-sm:absolute max-sm:top-full max-sm:left-2 max-sm:mt-2 max-sm:rounded-[3px] max-sm:bg-white sm:gap-2">
+        <button class="icon-btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>{{ icon('undo') }}</button>
+        <button class="icon-btn" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>{{ icon('redo') }}</button>
+      </div>
       {% endif %}
-      <button class="btn btn-line max-md:size-10 max-md:px-0" id="compare" aria-pressed="false" aria-label="Before and after">{{ icon('split') }}<span class="max-md:hidden">Before and after</span></button>
-      {% if mine %}<button class="btn btn-line max-md:size-10 max-md:px-0" id="share" aria-label="Share">{{ icon('share') }}<span class="max-md:hidden">Share</span></button>
+      <button class="btn btn-line max-md:size-10 max-md:px-0 touch:max-md:size-11" id="compare" aria-pressed="false" aria-label="Before and after">{{ icon('split') }}<span class="max-md:hidden">Before and after</span></button>
+      {% if mine %}<button class="btn btn-line max-md:size-10 max-md:px-0 touch:max-md:size-11" id="share" aria-label="Share">{{ icon('share') }}<span class="max-md:hidden">Share</span></button>
       {% else %}<button class="btn btn-line" id="copy-car">Make my own copy</button>{% endif %}
-      <button class="btn btn-main max-sm:size-10 max-sm:px-0" id="export" aria-label="Export">{{ icon('down') }}<span class="max-sm:hidden">Export</span></button>
+      <button class="btn btn-main max-sm:size-10 max-sm:px-0 touch:max-sm:size-11" id="export" aria-label="Export">{{ icon('down') }}<span class="max-sm:hidden">Export</span></button>
     </div>
   </header>
 
-  <div class="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
+  <div class="flex min-h-0 flex-1 flex-col-reverse side:flex-row">
     {% if mine %}
-    <aside data-ready hidden class="z-10 flex max-h-[46dvh] min-h-[46dvh] w-full shrink-0 flex-col bg-white lg:max-h-none lg:min-h-0 lg:w-[22.5rem]">
+    <aside id="panel" data-ready hidden class="z-10 flex h-[var(--panel,46dvh)] w-full shrink-0 flex-col bg-white side:h-auto side:w-80 side:pl-[env(safe-area-inset-left)] lg:w-[22.5rem]">
+      <button type="button" id="panel-grip" class="relative grid h-6 shrink-0 touch-none place-items-center before:absolute before:inset-x-0 before:-top-3 before:bottom-0 side:hidden" aria-expanded="true" aria-controls="panel" aria-label="Show or hide the tools"><span class="h-1 w-10 rounded-full bg-seam"></span></button>
       <div role="tablist" aria-label="Wrap tools" class="flex shrink-0 px-2 shadow-[0_1px_0_var(--color-seam)]">
         <button class="tab" role="tab" id="tab-film" aria-controls="film" aria-selected="true">Film</button>
         <button class="tab" role="tab" id="tab-graphics" aria-controls="graphics" aria-selected="false" tabindex="-1">Images</button>
@@ -40,7 +44,7 @@
         <button class="tab" role="tab" id="tab-extras" aria-controls="extras" aria-selected="false" tabindex="-1">Extras</button>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-10">
+      <div id="panel-body" class="safe-b min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 [--gap-b:2.5rem] short:px-4">
         <!-- Film: one colour over the whole body -->
         <section id="film" role="tabpanel" aria-labelledby="tab-film" class="grid gap-6">
           <div>
@@ -56,8 +60,8 @@
           </div>
           <div class="grid gap-3">
             <label class="flex items-center justify-between gap-3 text-sm"><span>Mix your own</span>
-              <span class="flex items-center gap-2"><input id="film-hex" class="field w-28 font-medium uppercase" maxlength="7" spellcheck="false" aria-label="Colour code"><input type="color" id="film-color" class="h-10 w-12" aria-label="Colour picker"></span></label>
-            <label id="film2-row" class="flex items-center justify-between gap-3 text-sm"><span>Shifts to, seen at an angle</span><input type="color" id="film-color2" class="h-10 w-12"></label>
+              <span class="flex items-center gap-2"><input id="film-hex" class="field w-28 font-medium uppercase" maxlength="7" spellcheck="false" aria-label="Colour code"><input type="color" id="film-color" class="h-10 w-12 touch:h-11" aria-label="Colour picker"></span></label>
+            <label id="film2-row" class="flex items-center justify-between gap-3 text-sm"><span>Shifts to, seen at an angle</span><input type="color" id="film-color2" class="h-10 w-12 touch:h-11"></label>
           </div>
           <div id="from-image" hidden>
             <h2 class="mb-3 font-semibold">Colours from your images</h2>
@@ -69,7 +73,7 @@
         <!-- Images -->
         <section id="graphics" role="tabpanel" aria-labelledby="tab-graphics" class="grid grid-cols-[minmax(0,1fr)] gap-6" hidden>
           <div class="grid gap-2">
-            <label class="btn btn-main min-h-12 cursor-pointer text-base has-focus-visible:outline-3 has-focus-visible:outline-tape">{{ icon('image') }}Add images<input id="add-images" type="file" accept="image/*" multiple class="sr-only"></label>
+            <label class="btn btn-main min-h-12 cursor-pointer text-base has-focus-visible:outline-3 has-focus-visible:outline-tape">{{ icon('image') }}Add images<input id="add-images" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple class="sr-only"></label>
             <div class="grid grid-cols-2 gap-2">
               <button type="button" class="btn btn-line" id="add-text">{{ icon('text') }}Lettering</button>
               <button type="button" class="btn btn-line" id="toggle-patterns" aria-expanded="false" aria-controls="patterns">Patterns</button>
@@ -77,7 +81,7 @@
             <div id="patterns" class="grid grid-cols-4 gap-2 pt-2" hidden></div>
           </div>
           <div id="no-layers" class="text-slate">
-            <p>Add a photo, logo or pattern and it goes straight onto the car. Drag it into place, pull a corner to resize it, and stack up to 8.</p>
+            <p>Add a photo, logo or pattern and it goes straight onto the car. Drag it into place, pull a corner to resize it<span class="hidden touch:inline"> or pinch and twist with two fingers</span>, and stack up to 8.</p>
           </div>
           <div id="layers-block" hidden>
             <h2 class="mb-2 flex justify-between font-semibold">On the car <span id="layer-count" class="text-sm font-normal text-slate"></span></h2>
@@ -88,7 +92,7 @@
               <input name="text" class="field" maxlength="40" aria-label="Lettering">
               {{ choice('font', [('wide','Wide'),('tall','Tall'),('plain','Plain'),('serif','Serif')], 'Typeface') }}
               {{ choice('plate', [('none','No backing'),('bar','Bar'),('round','Roundel')], 'Backing') }}
-              <div class="flex gap-5 text-sm"><label class="flex items-center gap-2">Letters <input type="color" name="color" class="h-9 w-11"></label><label class="flex items-center gap-2" id="plate-color">Backing <input type="color" name="plateColor" class="h-9 w-11"></label></div>
+              <div class="flex gap-5 text-sm"><label class="flex items-center gap-2">Letters <input type="color" name="color" class="h-9 w-11 touch:h-11"></label><label class="flex items-center gap-2" id="plate-color">Backing <input type="color" name="plateColor" class="h-9 w-11 touch:h-11"></label></div>
             </div>
             <div id="pattern-fields"><h3 class="mb-2 text-sm font-medium">Pattern colours</h3><div id="pattern-colors" class="flex gap-2"></div></div>
             <div>
@@ -140,7 +144,7 @@
             <h2 class="mb-2 font-semibold">Mark as</h2>
             <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Mark as" data-choice="zone">
               {% for value, text, tone in [('body','Wrapped body','#ff9d1f'),('glass','Windows','#3b8cff'),('rims','Wheels','#1f9d63'),('bare','Leave bare','#aab4ba')] %}
-              <button type="button" value="{{ value }}" class="btn btn-line justify-start px-3 text-sm"><span class="size-3.5 rounded-full" style="background:{{ tone }}"></span>{{ text }}</button>
+              <button type="button" value="{{ value }}" class="btn btn-line justify-start px-3 text-sm"><span class="size-3.5 shrink-0 rounded-full" style="background:{{ tone }}"></span>{{ text }}</button>
               {% endfor %}
             </div>
           </div>
@@ -155,7 +159,7 @@
           </div>
           <div class="grid gap-3" id="detect-block">
             <h2 class="font-semibold">Find the paint again</h2>
-            <div class="flex items-center justify-between gap-3 text-sm"><span class="flex items-center gap-2">Paint colour <input type="color" id="paint-color" class="h-9 w-11" aria-label="Paint colour"></span>
+            <div class="flex items-center justify-between gap-3 text-sm"><span class="flex items-center gap-2">Paint colour <input type="color" id="paint-color" class="h-9 w-11 touch:h-11" aria-label="Paint colour"></span>
               <button type="button" class="btn btn-line text-sm" id="pick-paint" aria-pressed="false">{{ icon('pick') }}Pick from car</button></div>
             {{ slider('tolerance', 'Match', 0.05, 0.8, 0.01, '%') }}
             <button type="button" class="btn btn-line" id="detect">Find paint, windows and wheels</button>
@@ -171,7 +175,7 @@
           <div><h2 class="mb-2 font-semibold">Window tint</h2>{{ slider('tint', 'Darkness', 0, 1, 0.01, '%') }}</div>
           <div class="grid gap-3">
             <h2 class="font-semibold">Wheels</h2>
-            <div class="flex items-center gap-3"><button type="button" class="btn btn-line flex-1" id="wheels-on" aria-pressed="false">Recolour wheels</button><input type="color" id="wheel-color" class="h-10 w-12" aria-label="Wheel colour"></div>
+            <div class="flex items-center gap-3"><button type="button" class="btn btn-line flex-1" id="wheels-on" aria-pressed="false">Recolour wheels</button><input type="color" id="wheel-color" class="h-10 w-12 touch:h-11" aria-label="Wheel colour"></div>
             <div id="wheel-finish">{{ choice('wheelFinish', [('gloss','Gloss'),('satin','Satin'),('matte','Matte'),('metallic','Metallic'),('chrome','Chrome')], 'Wheel finish') }}</div>
           </div>
           <div><h2 class="mb-2 font-semibold">Lighting</h2><div id="rooms" class="choice" role="group" aria-label="Lighting" data-choice="room"></div></div>
@@ -187,21 +191,21 @@
     </aside>
     {% endif %}
 
-    <main class="stage relative min-h-0 flex-1 overflow-hidden" id="stage" data-room="studio">
-      <canvas id="view" class="absolute inset-0" aria-label="3D view of the car. Drag to look around, scroll to zoom." tabindex="0"></canvas>
+    <main class="stage relative min-h-0 min-w-0 flex-1 touch-none overflow-hidden select-none" id="stage" data-room="studio">
+      <canvas id="view" class="absolute inset-0" aria-label="3D view of the car. Drag to look around, scroll or pinch to zoom." tabindex="0"></canvas>
       {% if mine %}<svg id="handles" class="handles" hidden></svg>{% endif %}
 
-      <div id="split" class="pointer-events-none absolute inset-x-0 bottom-20 z-10 grid justify-items-center px-6" hidden>
+      <div id="split" class="pointer-events-none absolute inset-x-0 bottom-20 z-10 touch-manipulation grid justify-items-center px-6" hidden>
         <label class="pointer-events-auto grid w-full max-w-md grid-cols-[auto_1fr_auto] items-center gap-3 bg-white px-4 py-2 text-sm font-medium">Before<input type="range" min="-2.35" max="2.35" step="0.01" value="0" aria-label="Before and after split">After</label>
       </div>
 
-      <div data-ready hidden class="absolute inset-x-0 bottom-3 z-10 flex flex-wrap items-center justify-center gap-2 px-3">
-        {% if mine %}
-        <div id="grab" class="choice" role="group" aria-label="Dragging on the car" data-choice="grab" hidden>
-          <button type="button" value="move">Move image</button><button type="button" value="look">Look around</button>
-        </div>
-        {% endif %}
-        <div class="choice" role="group" aria-label="View" id="views">
+      {% if mine %}
+      <div id="grab" class="choice absolute top-2 right-2 z-10 sm:top-3 sm:right-3" role="group" aria-label="Dragging on the car" data-choice="grab" hidden>
+        <button type="button" value="move">Move image</button><button type="button" value="look">Look around</button>
+      </div>
+      {% endif %}
+      <div data-ready hidden class="safe-x pointer-events-none absolute inset-x-0 z-10 flex justify-center [--gap:0.75rem] {% if mine %}bottom-3{% else %}bottom-[calc(0.75rem+env(safe-area-inset-bottom))]{% endif %}">
+        <div class="choice pointer-events-auto" role="group" aria-label="View" id="views">
           <button type="button" value="hero">3/4</button><button type="button" value="front">Front</button><button type="button" value="right">Right</button><button type="button" value="left">Left</button><button type="button" value="rear">Rear</button><button type="button" value="top">Top</button>
           <button type="button" id="spin" class="grid! place-items-center" aria-pressed="false" aria-label="Spin the car" title="Spin the car"><span class="block size-4.5">{{ icon('spin') }}</span></button>
         </div>
@@ -210,7 +214,7 @@
       <!-- Building -->
       <div id="building" class="absolute inset-0 z-20 overflow-hidden bg-ink text-white">
         <canvas id="cloud" class="absolute inset-0 size-full"></canvas>
-        <div class="absolute inset-x-0 bottom-0 grid gap-4 bg-gradient-to-t from-ink via-ink/80 to-transparent px-6 pt-24 pb-8 sm:px-12 sm:pb-12">
+        <div class="absolute inset-x-0 bottom-0 grid gap-4 bg-gradient-to-t from-ink via-ink/80 to-transparent px-6 pt-24 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-12 sm:pb-12 short:gap-2 short:pb-6">
           <div id="percent" class="stretched text-[clamp(4rem,13vw,10rem)] leading-[0.8]! tabular-nums" style="font-stretch:50%" aria-hidden="true">0%</div>
           <p id="stage-label" class="text-xl font-medium sm:text-2xl" role="status">Opening the car</p>
           <div id="bar" class="relative h-2 bg-white/20" role="progressbar" aria-label="Building your car" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -246,7 +250,7 @@
       <button class="btn btn-line" data-export="model">3D model with the wrap on (GLB)</button>
     </div>
     <p id="export-status" class="min-h-5 text-sm text-slate" role="status"></p>
-    <div class="flex justify-end"><button class="btn btn-line" data-close>Close</button></div>
+    <div class="flex justify-end gap-2"><button class="btn btn-main" id="send-export" hidden>{{ icon('share') }}Send or save it</button><button class="btn btn-line" data-close>Close</button></div>
   </div>
 </dialog>
 <dialog id="share-dialog">
@@ -254,7 +258,7 @@
     <h2 class="text-xl font-semibold">Share this wrap</h2>
     <p class="text-slate">Anyone with the link can look around the car and copy the design. They can't change yours or see your photo.</p>
     <input id="share-link" class="field" readonly aria-label="Link">
-    <div class="flex justify-end gap-2"><button class="btn btn-line" data-close>Close</button><button class="btn btn-main" id="copy-link">Copy link</button></div>
+    <div class="flex flex-wrap justify-end gap-2"><button class="btn btn-line" data-close>Close</button><button class="btn btn-line" id="send-link" hidden>{{ icon('share') }}Send it</button><button class="btn btn-main" id="copy-link">Copy link</button></div>
   </div>
 </dialog>
 <script type="module" src="{{ url_for('static', filename='js/studio.js') }}"></script>

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { Builder } from './builder.js';
+import { touch } from './device.js';
 import { ADJUSTMENTS, MAX_LAYERS, fill, newLayer, readDesign, settle } from './design.js';
 import { PATTERNS, drawPattern, drawText, loadImage, paletteOf } from './engine/artwork.js';
 import { Car } from './engine/car.js';
 import { FINISHES } from './engine/shader.js';
 import { ROOM_LABELS, Stage } from './engine/stage.js';
 import { filmName, filmsFor } from './films.js';
+import { HISTORY } from './engine/zones.js';
 import { Handles } from './handles.js';
 import { $, $$, api, chip, el, formOf, press, toast } from './ui.js';
 
@@ -38,6 +40,7 @@ async function open() {
   const note = (loaded, total) => `${(loaded / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`;
   builder.update({ percent: from + 1, label: 'Bringing it into the studio' });
   stage = new Stage($('#view'));
+  recover();
   design = readDesign(info.design, info.meta);
   car = await Car.load(stage, `/api/cars${path}/model.glb`, info.meta, {
     sample: info.sample,
@@ -61,6 +64,26 @@ async function open() {
   window.studio = { stage, car, get design() { return design; } }; // for poking at in the console
   await builder.finish();
   if (design.film.on) car.reveal();
+}
+
+/** Phones take the graphics back from pages left in the background. Everything is saved, so load again. */
+function recover() {
+  stage.canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    stage.paused = true;
+    const again = () => {
+      if (document.hidden) return;
+      const last = Number(sessionStorage.getItem('reloaded'));
+      if (Date.now() - last < 60_000) {
+        info = { error: 'This device ran out of graphics memory. Close other tabs or apps, then reload the page.' };
+        return showFailure();
+      }
+      sessionStorage.setItem('reloaded', Date.now());
+      location.reload();
+    };
+    document.addEventListener('visibilitychange', again);
+    saving.finally(again);
+  });
 }
 
 async function waitForBuild() {
@@ -188,9 +211,9 @@ const undo = () => travel(past, future, () => car.zones.undo());
 const redo = () => travel(future, past, () => car.zones.redo());
 
 function maskEdited() {
-  // The mask keeps 8 steps, so older mask entries here would have nothing to restore.
+  // The mask keeps only a few steps, so older mask entries here would have nothing to restore.
   const masks = past.filter((e) => e.mask);
-  if (masks.length >= 8) past.splice(past.indexOf(masks[0]), 1);
+  if (masks.length >= HISTORY) past.splice(past.indexOf(masks[0]), 1);
   past.push({ mask: true });
   future.length = 0;
   maskDirty = true;
@@ -218,7 +241,7 @@ async function saveAll() {
         await api(`${path}/mask`, { method: 'PUT', form: formOf('mask', await car.zones.toBlob(), 'mask.png') });
       } catch (error) { maskDirty = true; throw error; }
     }
-    if (thumbDirty && $('#split').hidden && tab !== 'trim') {
+    if (thumbDirty && $('#split').hidden && tab !== 'trim' && !stage.paused) {
       thumbDirty = false;
       const shot = stage.capture(640, 427);
       const blob = await new Promise((done) => shot.toBlob(done, 'image/jpeg', 0.86));
@@ -230,6 +253,16 @@ async function saveAll() {
     toast(`Your last change isn't saved. ${error.message}`, { bad: true });
   }
 }
+
+// A phone can close a page that's been switched away from without asking, so don't wait to save.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || !before) return;
+  clearTimeout(pause);
+  commit();
+  if ($('#saved').textContent !== 'Saving') return;
+  clearTimeout(saveTimer);
+  saving = saving.then(saveAll);
+});
 
 addEventListener('beforeunload', (e) => { if (mine && $('#saved').textContent === 'Saving') e.preventDefault(); });
 
@@ -301,12 +334,12 @@ function drawLayers() {
   show('#no-layers', !layers.length);
   $('#layer-count').textContent = `${layers.length} of ${MAX_LAYERS}`;
   const button = (label, text, act, disabled = false) =>
-    el('button', { type: 'button', class: 'icon-btn size-7.5! shrink-0 text-base', title: label, 'aria-label': label, disabled, onclick: act }, text);
+    el('button', { type: 'button', class: 'icon-btn mini', title: label, 'aria-label': label, disabled, onclick: act }, text);
   $('#layers').replaceChildren(...layers.map((layer, i) => {
     const thumb = thumbOf(layer);
     const move = (by) => edit(() => { layers.splice(i, 1); layers.splice(i + by, 0, layer); }, { now: true });
     return el('li', { class: `layer-row ${layer.hidden ? 'opacity-50' : ''}`, 'aria-current': String(layer.id === selected) },
-      el('button', { type: 'button', class: 'flex min-w-0 flex-1 items-center gap-2.5 text-left', onclick: () => select(layer.id === selected ? null : layer.id) },
+      el('button', { type: 'button', class: 'flex min-w-0 flex-1 items-center gap-2.5 text-left touch:basis-full', onclick: () => select(layer.id === selected ? null : layer.id) },
         el('span', { class: 'thumb-checks grid size-10 shrink-0 place-items-center overflow-hidden rounded-sm text-lg font-bold' },
           thumb ? el('img', { src: thumb, alt: '', class: 'size-full object-cover' }) : 'Aa'),
         el('span', { class: 'truncate text-sm font-medium' }, layer.name)),
@@ -354,7 +387,7 @@ function drawLayerForm() {
     if (box.dataset.for !== layer.id) {
       box.dataset.for = layer.id;
       box.replaceChildren(...layer.colors.map((_, i) => el('input', {
-        type: 'color', class: 'h-10 w-12', 'aria-label': `Pattern colour ${i + 1}`,
+        type: 'color', class: 'h-10 w-12 touch:h-11', 'aria-label': `Pattern colour ${i + 1}`,
         oninput: (e) => { edit(() => { layerNow().colors[i] = e.target.value; }); redraw(); },
       })));
     }
@@ -541,7 +574,13 @@ function setUpEditing() {
     edit: (change) => edit(() => change(layerNow())),
     commit: () => { clearTimeout(pause); commit(); },
     moving: () => grab === 'move',
+    clear: () => {
+      const { top, bottom } = $('#stage').getBoundingClientRect();
+      const views = $('#views').getBoundingClientRect(); // empty while hidden
+      return { top: Math.max(0, $('#grab').getBoundingClientRect().bottom - top), bottom: views.height ? bottom - views.top : 0 };
+    },
   });
+  setUpPanel();
 
   for (const t of $$('[role=tab]')) t.addEventListener('click', () => openTab(t.id.slice(4)));
   $('[role=tablist]').addEventListener('keydown', (e) => {
@@ -657,8 +696,17 @@ function setUpEditing() {
     $('#share-dialog').showModal();
   });
   $('#copy-link').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('#share-link').value); toast('Link copied'); } catch { $('#share-link').select(); }
+    const link = $('#share-link');
+    try { await navigator.clipboard.writeText(link.value); } catch {
+      // Browsers only allow the clipboard over HTTPS. On a home network, the old way still works.
+      link.select();
+      if (!document.execCommand('copy')) return;
+    }
+    $('#share-dialog').close();
+    toast('Link copied');
   });
+  show('#send-link', touch && navigator.share);
+  $('#send-link').addEventListener('click', () => navigator.share({ title: info.name, url: $('#share-link').value }).catch(() => {}));
 
   addEventListener('keydown', (e) => {
     const typing = e.target.matches('input:not([type=range]):not([type=checkbox]), select, textarea') || $('dialog[open]');
@@ -677,6 +725,48 @@ function setUpEditing() {
   });
 
   refresh();
+}
+
+/** Under the car, the tools can be dragged taller, or down to just their tabs. */
+function setUpPanel() {
+  const panel = $('#panel'), grip = $('#panel-grip');
+  const least = () => grip.offsetHeight + $('[role=tablist]').offsetHeight;
+  const stops = () => [least(), innerHeight * 0.46, innerHeight * 0.75];
+  let stop = 1, drag = null;
+  const settle = (to) => {
+    stop = to;
+    panel.style.setProperty('--panel', to === 0 ? `calc(${least()}px + env(safe-area-inset-bottom))` : ['', '46dvh', '75dvh'][to]);
+    grip.setAttribute('aria-expanded', String(to > 0));
+    $('#panel-body').inert = to === 0;
+  };
+  grip.addEventListener('pointerdown', (e) => {
+    grip.setPointerCapture(e.pointerId);
+    drag = { y: e.clientY, height: panel.offsetHeight, moved: false };
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const by = drag.y - e.clientY;
+    if (Math.abs(by) > 5) drag.moved = true;
+    if (!drag.moved) return;
+    const [low, , high] = stops();
+    panel.style.setProperty('--panel', `${Math.min(high, Math.max(low, drag.height + by))}px`);
+  });
+  const drop = () => {
+    if (drag?.moved) {
+      const now = panel.offsetHeight;
+      const gaps = stops().map((s) => Math.abs(s - now));
+      settle(gaps.indexOf(Math.min(...gaps)));
+    }
+  };
+  grip.addEventListener('pointerup', drop);
+  grip.addEventListener('pointercancel', () => { drop(); drag = null; });
+  grip.addEventListener('click', () => {
+    if (!drag?.moved) settle(stop === 0 ? 1 : 0);
+    drag = null;
+  });
+  $('[role=tablist]').addEventListener('click', (e) => { if (stop === 0 && e.target.closest('[role=tab]')) settle(1); });
+  // Beside the car there is no grip, so nothing may stay folded away.
+  addEventListener('resize', () => { if (!grip.offsetHeight) $('#panel-body').inert = false; else if (stop === 0) settle(0); });
 }
 
 function setUpTrim() {
@@ -702,14 +792,42 @@ function setUpTrim() {
   $('#turn-round').addEventListener('click', () => { edit((d) => { d.turned = !d.turned; car.turn(); }, { now: true }); });
   if (info.sample) { show('#detect-block', false); show('#facing-block', false); }
 
-  let last = null;
+  let last = null, stroke = null, tap = null;
   const aim = (e) => car.hit(handles.castFrom(e));
   // Capture phase on the parent, so a stroke that starts on the car never reaches the orbit controls.
   $('#stage').addEventListener('pointerdown', (e) => {
-    if (tab !== 'trim' || e.target !== canvas || e.button) return;
+    if (tab !== 'trim' || e.target !== canvas || e.button || !e.isTrusted) return; // untrusted: one we handed on below
+    if (stroke && e.pointerId !== stroke.pointerId) {
+      // A second finger means they want to look around: take the dab back and give both to the camera.
+      last = null;
+      car.zones.undo();
+      const first = stroke;
+      stroke = null;
+      canvas.dispatchEvent(new PointerEvent('pointerdown', first));
+      return;
+    }
+    tap = tap || (e.pointerType === 'touch' && handles.looking.size) ? null : e;
+    if (trim.picking || trim.tool === 'fill' || !tap) return;
     const hit = aim(e);
     if (!hit) return;
+    tap = null;
     e.stopPropagation();
+    if (hit.mesh.userData.part === undefined) return toast("This part can't be re-marked on the sample car.");
+    car.zones.remember();
+    canvas.setPointerCapture(e.pointerId);
+    last = hit;
+    stroke = e;
+    car.zones.paint(trim.zone, hit.point, hit.point, hit.normal, trim.brush / 2, trim.mirror);
+    stage.invalidate();
+  }, { capture: true });
+  // Filling and colour picking wait for a tap, so a drag or pinch that starts on the car still turns it.
+  canvas.addEventListener('pointerup', (e) => {
+    const from = tap;
+    tap = null;
+    if (!from || tab !== 'trim' || from.pointerId !== e.pointerId || Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 6) return;
+    if (!trim.picking && trim.tool !== 'fill') return;
+    const hit = aim(from);
+    if (!hit) return;
     if (trim.picking) {
       const colour = car.colourAt(hit);
       if (colour) { edit((d) => { d.paint = colour; }, { now: true }); detect(); }
@@ -719,18 +837,13 @@ function setUpTrim() {
     }
     if (hit.mesh.userData.part === undefined) return toast("This part can't be re-marked on the sample car.");
     car.zones.remember();
-    if (trim.tool === 'fill') {
-      const panel = car.panelAt(hit);
-      car.zones.fill(trim.zone, panel.part, panel.triangles);
-      return maskEdited();
-    }
-    canvas.setPointerCapture(e.pointerId);
-    last = hit;
-    car.zones.paint(trim.zone, hit.point, hit.point, hit.normal, trim.brush / 2, trim.mirror);
-    stage.invalidate();
-  }, { capture: true });
+    const panel = car.panelAt(hit);
+    car.zones.fill(trim.zone, panel.part, panel.triangles);
+    maskEdited();
+  });
+  canvas.addEventListener('pointercancel', () => { tap = null; });
   canvas.addEventListener('pointermove', (e) => {
-    if (!last) return;
+    if (!last || e.pointerId !== stroke.pointerId) return;
     const hit = aim(e);
     if (!hit) return;
     // Don't smear across a gap when the pointer jumps from one surface to another.
@@ -739,7 +852,7 @@ function setUpTrim() {
     last = hit;
     stage.invalidate();
   });
-  const lift = () => { if (last) { last = null; car.zones.publish(); maskEdited(); } };
+  const lift = () => { if (last) { last = stroke = null; car.zones.publish(); maskEdited(); } };
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
 }
@@ -766,12 +879,22 @@ function setUpViewing() {
     const { export: what } = e.target.closest('[data-export]')?.dataset ?? {};
     if (what) runExport(what);
   });
+  $('#send-export').addEventListener('click', () => navigator.share({ files: [made] }).catch(() => {}));
   $('#copy-car')?.addEventListener('click', async () => {
     try { location.href = `/studio/${(await api(`${path}/copy`, { method: 'POST' })).id}`; } catch (error) { toast(error.message, { bad: true }); }
   });
 }
 
+/** Phones bury downloads in a folder, so also offer the share sheet, which reaches Photos and messages. */
+let made = null;
+function keep(save, blob, name) {
+  save(blob, name);
+  made = new File([blob], name, { type: blob.type.split(';')[0] });
+  show('#send-export', touch && navigator.canShare?.({ files: [made] }));
+}
+
 async function runExport(what) {
+  show('#send-export', false);
   const status = $('#export-status');
   const buttons = $$('[data-export]');
   buttons.forEach((b) => { b.disabled = true; });
@@ -785,12 +908,12 @@ async function runExport(what) {
   await sleep(40);
   try {
     const { picture, proofSheet, turntable, model, save } = await import('./engine/exporter.js');
-    if (what === 'image') save(await picture(stage, { clear: $('#export-clear').checked, large: $('#export-4k').checked }), `${name}.png`);
+    if (what === 'image') keep(save, await picture(stage, { clear: $('#export-clear').checked, large: $('#export-4k').checked }), `${name}.png`);
     if (what === 'sheet') {
       if (area === undefined) { const { wrappedArea } = await import('./engine/measure.js'); area = wrappedArea(car, stage); }
       const { film, layers, glass } = design;
       const { metres, roll } = estimateNumbers();
-      save(await proofSheet(stage, {
+      keep(save, await proofSheet(stage, {
         title: info.name,
         lines: [
           `Film: ${film.on ? `${filmName(film)}, ${FINISHES[film.finish].label.toLowerCase()} (${film.color.toUpperCase()})` : 'factory paint'}`,
@@ -802,9 +925,9 @@ async function runExport(what) {
     }
     if (what === 'video') {
       const { blob, extension } = await turntable(stage, (t) => { status.textContent = `Recording, ${Math.round(t * 100)}%`; });
-      save(blob, `${name}-turntable.${extension}`);
+      keep(save, blob, `${name}-turntable.${extension}`);
     }
-    if (what === 'model') save(await model(car, stage), `${name}.glb`);
+    if (what === 'model') keep(save, await model(car, stage), `${name}.glb`);
     status.textContent = 'Saved to your downloads.';
   } catch (error) {
     console.error(error);

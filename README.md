@@ -15,10 +15,25 @@ cp .env.example .env        # then put your fal.ai key in FAL_KEY
 
 Open http://127.0.0.1:5000. Without a key, only the sample car works.
 
+## Use it on a phone
+
+Set `HOST=0.0.0.0` in `.env`, restart, and open `http://<this computer's address>:5000` on a phone on
+the same network. Anyone on that network can then use it, and your fal.ai credit, too. Each browser
+has its own cars, so open a car made on the computer through its Share link and copy it.
+
+One finger turns the car. On a selected image, one finger moves it and two resize and rotate it.
+Copying links works over plain HTTP; the phone's share sheet and installing it as an app need HTTPS.
+
 ## What it costs
 
 Each uploaded photo is one paid run of [TRELLIS.2 on fal.ai](https://fal.ai/models/fal-ai/trellis-2):
 about $0.25 for Draft, $0.30 for Standard and $0.35 for High. Wrapping, editing and exporting are free.
+
+Each finished model is kept in `instance/models/`, named after a SHA-256 hash of the photo and the
+detail setting. Upload the same photo at the same setting again and that model is reused: no charge,
+and it doesn't count towards the daily limit. Another setting is a new model. Deleting a car keeps its
+model unless you tick "Delete the 3D model too", which is also how to get a fresh build. The oldest go
+first past `MODEL_CACHE_MB` (default 2000).
 
 `MAX_GENERATIONS_PER_DAY` in `.env` (default 25) caps paid runs across all visitors. The key stays on
 the server.

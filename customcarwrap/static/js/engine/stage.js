@@ -1,6 +1,7 @@
 // Renderer, camera, lighting and floor. Draws only when something changed.
 
 import * as THREE from 'three';
+import { phone } from '../device.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const VIEWS = {
@@ -12,7 +13,9 @@ const VIEWS = {
   top: [-0.01, 10, 0],
   hood: [5.3, 4.1, 0],
 };
-const PORTRAIT_PULLBACK = 1.35;
+
+/** How much further back the camera stands so a narrow screen still fits the whole car. */
+const pullback = (aspect) => (aspect < 1.25 ? Math.min(2.1, (1.25 / aspect) ** 0.8 * (aspect < 0.8 ? 1.2 : 1)) : 1);
 
 // Rooms are built from glowing panels: [width, height, position, brightness, colour]
 const ROOMS = {
@@ -57,7 +60,7 @@ export class Stage {
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, {
-      enableDamping: true, dampingFactor: 0.09, enablePan: false, minDistance: 2.2, maxDistance: 13,
+      enableDamping: true, dampingFactor: 0.09, enablePan: false, minDistance: 2.2, maxDistance: 18,
       maxPolarAngle: Math.PI * 0.497, rotateSpeed: 0.8, autoRotateSpeed: 1.6,
     });
     this.controls.target.set(0, 0.62, 0);
@@ -67,7 +70,7 @@ export class Stage {
     this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
     this.sun.position.set(1.4, 7, 1.8);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
     this.sun.shadow.radius = 5;
     this.sun.shadow.normalBias = 0.03;
     Object.assign(this.sun.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 14 });
@@ -84,6 +87,7 @@ export class Stage {
     );
     this.contact.position.y = 0.003;
     this.contact.renderOrder = -1;
+    this.contact.visible = false; // until there is a car to stand on it
     this.ground = new THREE.Group().add(this.floor, this.contact);
     this.scene.add(this.ground);
 
@@ -131,8 +135,7 @@ export class Stage {
 
   view(name, instant = false) {
     const to = new THREE.Vector3(...VIEWS[name]);
-    const aspect = this.camera.aspect;
-    if (aspect < 1.25 && name !== 'top') to.multiplyScalar(Math.min(2.1, (1.25 / aspect) ** 0.8 * (aspect < 0.8 ? PORTRAIT_PULLBACK / 1.2 : 1)));
+    if (name !== 'top') to.multiplyScalar(pullback(this.camera.aspect));
     if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.flight = null;
       this.camera.position.copy(to);
@@ -159,13 +162,23 @@ export class Stage {
     if (!w || !h) return;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     this.renderer.setSize(w, h, false);
+    // Turning a phone or resizing the tools changes the shape, so keep the car the same share of it.
+    const nearer = pullback(w / h) / pullback(this.camera.aspect);
+    if (this.offset !== undefined && nearer !== 1) {
+      const { target } = this.controls;
+      this.camera.position.sub(target).multiplyScalar(nearer).add(target);
+      if (this.flight) { this.flight.a.radius *= nearer; this.flight.b.radius *= nearer; }
+    }
     this.camera.aspect = w / h;
     if (this.offset) this.camera.setViewOffset(w, h, -w * this.offset[0], -h * this.offset[1], w, h);
     this.camera.updateProjectionMatrix();
     this.invalidate();
+    // Resizing wipes the canvas; without this it flashes empty until the next frame.
+    if (!this.paused) this.draw();
   }
 
   footprint(size) {
+    this.contact.visible = true;
     this.contact.scale.set(4.5 * 1.16, 1, size[2] * 4.5 * 1.12);
   }
 
@@ -246,10 +259,10 @@ export function paintBackdrop(ctx, w, h, room) {
 function contactTexture() {
   const c = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
   const ctx = c.getContext('2d');
-  ctx.filter = 'blur(9px)';
-  ctx.fillStyle = 'rgba(8,12,16,.72)';
+  // Only the shadow lands on the canvas. ctx.filter would be simpler, but Safari ignores it.
+  Object.assign(ctx, { shadowColor: 'rgba(8,12,16,.72)', shadowBlur: 18, shadowOffsetX: 512 });
   ctx.beginPath();
-  ctx.roundRect(24, 20, 208, 88, 26);
+  ctx.roundRect(24 - 512, 20, 208, 88, 26);
   ctx.fill();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

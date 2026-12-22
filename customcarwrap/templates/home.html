@@ -3,17 +3,17 @@
 {% block body %}
 <main>
   <section class="stage relative flex min-h-dvh flex-col overflow-hidden" data-room="studio">
-    <div id="hero-stage" class="absolute inset-0" aria-hidden="true"><canvas></canvas></div>
+    <div id="hero-stage" class="pointer-events-none absolute inset-0" aria-hidden="true"><canvas></canvas></div>
 
-    <div class="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-[46vw] px-5 py-6 sm:gap-10 sm:px-10 sm:py-9">
-      <h1 class="stretched stretch-in max-w-[17ch] text-balance text-[clamp(1.9rem,4.5vw,4.6rem)]">Try the wrap before you buy the vinyl</h1>
+    <div class="safe-x pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-[46vw] py-6 [--gap:1.25rem] sm:gap-10 sm:py-9 sm:[--gap:2.5rem] short:flex-row short:gap-6 short:py-5 short:[--gap:1.5rem]">
+      <h1 class="stretched stretch-in max-w-[17ch] text-balance text-[clamp(1.6rem,8vw,1.95rem)] sm:text-[clamp(1.9rem,4.5vw,4.6rem)] short:max-w-[12ch] short:text-[1.75rem]!">Try the wrap before you buy the vinyl</h1>
 
-      <div class="grid items-end gap-6 lg:grid-cols-[minmax(0,27rem)_minmax(0,19rem)] lg:justify-between">
+      <div class="grid items-end gap-6 short:w-80 short:shrink-0 short:self-end lg:grid-cols-[minmax(0,27rem)_minmax(0,19rem)] lg:justify-between">
         <form id="upload" class="pointer-events-auto bg-white p-5 shadow-[0_18px_40px_-18px_rgb(20_32_42/0.45)]" {% if not can_generate %}aria-disabled="true"{% endif %}>
           <label id="drop" class="grid min-h-32 cursor-pointer grid-cols-[minmax(0,1fr)] content-center gap-1 border-2 border-dashed border-seam px-4 py-5 text-center has-focus-visible:outline-3 has-focus-visible:outline-tape data-over:border-ink data-over:bg-[#fff2cc]">
-            <input id="photo" type="file" accept="image/*" class="sr-only" {% if not can_generate %}disabled{% endif %}>
+            <input id="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif" class="sr-only" {% if not can_generate %}disabled{% endif %}>
             <span id="drop-title" class="max-w-full truncate text-lg font-semibold">Add a photo of your car</span>
-            <span id="drop-hint" class="text-sm text-slate">Drop it here, paste it, or click to browse</span>
+            <span id="drop-hint" class="text-sm text-slate"><span class="touch:hidden">Drop it here, paste it, or click to browse</span><span class="hidden touch:inline">Take one now or choose one you have</span></span>
           </label>
           <div id="chosen" class="mt-4 grid gap-4" hidden>
             <fieldset>
@@ -30,11 +30,11 @@
           <p class="mt-3 text-sm text-slate">
             {% if can_generate %}Takes about a minute. Your photo is sent to fal.ai to build the model.
             {% else %}Photo uploads are off until the server has a fal.ai key.{% endif %}
-            <button type="button" id="sample" class="font-semibold text-ink underline underline-offset-2">Use the sample car</button>
+            <button type="button" id="sample" class="font-semibold text-ink underline underline-offset-2 touch:block touch:min-h-11">Use the sample car</button>
           </p>
         </form>
 
-        <div class="pointer-events-auto hidden sm:block">
+        <div class="pointer-events-auto hidden sm:block short:hidden">
           <div id="hero-deck" class="grid grid-cols-8 gap-1.5" role="group" aria-label="Wrap the car on this page"></div>
         </div>
       </div>
@@ -56,7 +56,7 @@
         </a>
         <div class="flex items-center justify-between text-sm text-slate">
           <span>{% if car.status == 'ready' %}Ready to wrap{% elif car.status == 'failed' %}<span class="text-stop">Build failed</span>{% else %}Building{% endif %}</span>
-          <button type="button" class="py-1 underline underline-offset-2 hover:text-stop" data-delete="{{ car.name }}">Delete</button>
+          <button type="button" class="py-1 underline underline-offset-2 hover:text-stop touch:-mr-3 touch:min-h-11 touch:px-3" data-delete="{{ car.name }}">Delete</button>
         </div>
       </li>
       {% endfor %}
@@ -74,7 +74,7 @@
     </ul>
   </section>
 
-  <footer class="flex flex-wrap gap-x-6 gap-y-2 px-5 py-6 text-sm text-slate sm:px-10">
+  <footer class="safe-b flex flex-wrap gap-x-6 gap-y-2 px-5 pt-6 text-sm text-slate [--gap-b:1.5rem] sm:px-10 touch:[&_a]:inline-block touch:[&_a]:py-3">
     <span>Sample car: <a class="underline" href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" rel="noreferrer">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a class="underline" href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>, parts merged</span>
     <span>3D models by TRELLIS.2</span>
     <span>© 2026 James David Clarke. <a class="underline" href="https://github.com/JamesClarke7283/CustomCarWrap" rel="noreferrer">Source code</a>, AGPL</span>
@@ -84,7 +84,8 @@
 <dialog id="confirm-delete">
   <form method="dialog" class="grid gap-4 p-6">
     <h2 class="text-xl font-semibold">Delete <span data-name></span>?</h2>
-    <p class="text-slate">The model, its design and your photo are removed for good. Shared links stop working.</p>
+    <p class="text-slate">Its design and your photo are removed for good. Shared links stop working.</p>
+    <label class="flex items-start gap-2.5"><input type="checkbox" id="delete-model" class="mt-1 size-4.5 shrink-0 accent-ink"><span>Delete the 3D model too<span class="block text-sm text-slate">Otherwise it's kept on the server, so uploading the same photo again is free.</span></span></label>
     <div class="flex justify-end gap-2"><button class="btn btn-line" value="no">Keep it</button><button class="btn bg-stop text-white" value="yes">Delete car</button></div>
   </form>
 </dialog>

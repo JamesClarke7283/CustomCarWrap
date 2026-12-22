@@ -1,0 +1,14 @@
+{
+  "name": "CustomCarWrap",
+  "short_name": "Car Wrap",
+  "description": "Turn a photo of your car into a 3D model and try vinyl wraps on it.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#dfe4e6",
+  "theme_color": "#eef1f2",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

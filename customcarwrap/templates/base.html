@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}CustomCarWrap{% endblock %}</title>
   <meta name="description" content="Turn a photo of your car into a 3D model and try vinyl wraps on it.">
+  <meta name="theme-color" content="{% block theme %}#eef1f2{% endblock %}">
+  <link rel="manifest" href="{{ url_for('static', filename='app.webmanifest') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icon-180.png') }}">
+  <meta name="apple-mobile-web-app-title" content="Car Wrap">
   <link rel="icon" href="{{ url_for('static', filename='img/icon.svg') }}" type="image/svg+xml">
   <link rel="preload" href="{{ url_for('static', filename='fonts/anybody-latin-standard-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
@@ -18,6 +22,6 @@
 </head>
 <body class="font-sans antialiased {% block body_class %}{% endblock %}">
   {% block body %}{% endblock %}
-  <div id="toasts" class="pointer-events-none fixed inset-x-0 bottom-6 z-50 grid justify-items-center gap-2 px-4" role="status" aria-live="polite"></div>
+  <div id="toasts" class="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-50 grid justify-items-center gap-2 px-4" role="status" aria-live="polite"></div>
 </body>
 </html>

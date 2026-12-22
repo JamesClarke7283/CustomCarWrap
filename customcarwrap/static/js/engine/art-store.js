@@ -1,13 +1,14 @@
 // All artwork shares one array texture, so eight layers cost the shader a single sampler.
 
 import * as THREE from 'three';
+import { phone } from '../device.js';
 
-const SIZE = 2048;
+const SIZE = phone ? 1536 : 2048;
 const LAYER_BYTES = SIZE * SIZE * 4;
 
 export class ArtStore {
   constructor(anisotropy) {
-    this.anisotropy = Math.min(8, anisotropy);
+    this.anisotropy = Math.min(phone ? 4 : 8, anisotropy);
     this.slots = new Map();
     this.free = [];
     this.scratch = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });

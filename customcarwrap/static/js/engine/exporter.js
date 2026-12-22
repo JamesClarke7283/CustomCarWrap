@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { phone } from '../device.js';
 import { WRAP_GLSL } from './shader.js';
 import { paintBackdrop } from './stage.js';
 
@@ -163,7 +164,7 @@ function bake(car, renderer, mesh, uniforms, size, output) {
 }
 
 export async function model(car, stage) {
-  const size = Math.min(4096, stage.renderer.capabilities.maxTextureSize);
+  const size = Math.min(phone ? 2048 : 4096, stage.renderer.capabilities.maxTextureSize);
   // The before/after split must not be baked in.
   const uniforms = { ...car.uniforms, uWipe: { value: new THREE.Vector3() } };
   const scene = new THREE.Scene();
