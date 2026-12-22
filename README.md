@@ -50,6 +50,19 @@ scripts/build_css.sh --watch        # after changing classes; needs the Tailwind
 Restart the server after changing Python or templates. If you put this on the internet, serve it over
 HTTPS and set `SECURE_COOKIES=1`.
 
+## Licence
+
+Copyright (C) 2026 James David Clarke
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU
+Affero General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. It comes with no warranty. See [LICENSE](LICENSE).
+
+If you run a changed version as a website, you must offer its visitors your source code. The link in
+the home page footer is there for that, so point it at your own copy.
+
+The parts listed below belong to their authors and keep their own licences.
+
 ## Credits
 
 - Image to 3D: [TRELLIS.2](https://github.com/microsoft/TRELLIS.2), Microsoft, MIT.

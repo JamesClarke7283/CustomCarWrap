@@ -3,6 +3,9 @@ name = "customcarwrap"
 version = "0.1.0"
 description = "Turn a photo of a car into a 3D model and try vinyl wraps on it."
 readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "James David Clarke" }]
 requires-python = ">=3.11"
 dependencies = [
   "quart>=0.20",
