@@ -214,9 +214,20 @@ export class Stage {
 
   draw() { this.renderer.render(this.scene, this.camera); }
 
+  /** The whole car from the corner nearest to where the camera is now. */
+  portrait(width, height) {
+    const { x, z } = this.camera.position;
+    const from = new THREE.Vector3(...VIEWS.hero);
+    from.x *= x < -1 ? -1 : 1;
+    from.z *= z < 0 ? -1 : 1;
+    return this.capture(width, height, { from });
+  }
+
   /** Render once at any size and hand back a canvas. */
-  capture(width, height, { background = true } = {}) {
+  capture(width, height, { background = true, from } = {}) {
     const { renderer, camera } = this;
+    const kept = { position: camera.position.clone(), turn: camera.quaternion.clone() };
+    if (from) { camera.position.copy(from); camera.lookAt(this.controls.target); }
     const ratio = renderer.getPixelRatio();
     const size = renderer.getSize(new THREE.Vector2());
     const { aspect } = camera;
@@ -233,6 +244,8 @@ export class Stage {
     ctx.drawImage(this.canvas, 0, 0);
     renderer.setPixelRatio(ratio);
     renderer.setSize(size.x, size.y, false);
+    camera.position.copy(kept.position);
+    camera.quaternion.copy(kept.turn);
     camera.aspect = aspect;
     if (view?.enabled) camera.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX, view.offsetY, view.width, view.height);
     camera.updateProjectionMatrix();

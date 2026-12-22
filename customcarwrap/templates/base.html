@@ -4,7 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}CustomCarWrap{% endblock %}</title>
-  <meta name="description" content="Turn a photo of your car into a 3D model and try vinyl wraps on it.">
+  <meta name="description" content="{% block about %}Turn a photo of your car into a 3D model and try vinyl wraps on it.{% endblock %}">
+  <!-- The card that Signal, WhatsApp and others show under a link -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CustomCarWrap">
+  <meta property="og:title" content="{% block card_title %}Try a wrap on your own car{% endblock %}">
+  <meta property="og:description" content="{{ self.about() }}">
+  <meta property="og:url" content="{{ absolute(request.path) }}">
+  <meta property="og:image" content="{{ absolute(card_image or url_for('static', filename='img/preview.jpg')) }}">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:alt" content="{{ self.card_title() }}">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="{% block theme %}#eef1f2{% endblock %}">
   <link rel="manifest" href="{{ url_for('static', filename='app.webmanifest') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icon-180.png') }}">

@@ -1,0 +1,7 @@
+# Only for running it yourself with `docker compose up`. James Apps sets these on its own.
+services:
+  web:
+    restart: unless-stopped
+    ports: ["127.0.0.1:5000:5000"]
+    environment:
+      SECURE_COOKIES: "0" # plain HTTP

@@ -1,8 +1,10 @@
 """End-to-end through the HTTP API, with a stand-in for the paid image-to-3D service."""
 
 import asyncio
+import html
 import io
 import os
+import re
 
 import numpy as np
 import pytest
@@ -96,6 +98,11 @@ async def settled(client, car_id):
             return car
         await asyncio.sleep(0.02)
     raise AssertionError("car never finished")
+
+
+def card(page: str) -> dict:
+    found = re.findall(r'<meta property="og:([a-z:]+)" content="([^"]*)">', page)
+    return {name: html.unescape(value) for name, value in found}
 
 
 async def sample(client):
@@ -325,6 +332,34 @@ async def test_restart_never_pays_twice(tmp_path, generator):
         assert (await settled(client, "known"))["status"] == "ready"
         assert (await settled(client, "lost"))["status"] == "failed"
     assert generator.submitted == 0
+
+
+async def test_shared_link_previews_the_wrapped_car(app):
+    owner, messenger = app.test_client(), app.test_client()
+    car_id = await sample(owner)
+    page = await (await messenger.get(f"/view/{car_id}")).get_data(as_text=True)
+    assert "/static/img/preview.jpg" in card(page)["image"], "no picture yet, so the general one"
+
+    shot = FileStorage(io.BytesIO(picture((1200, 800))), filename="thumb.jpg")
+    await owner.put(f"/api/cars/{car_id}/thumb", files={"thumb": shot}, headers=HEADERS)
+    await owner.patch(f"/api/cars/{car_id}", json={"name": 'Dad\'s "Red" <GT>'}, headers=HEADERS)
+    app.config["PUBLIC_URL"] = "https://wraps.example/"
+    # The owner may paste the address bar instead of the Share link. That redirects to the same card.
+    moved = await messenger.get(f"/studio/{car_id}")
+    page = await (await messenger.get(moved.headers["Location"])).get_data(as_text=True)
+    seen = card(page)
+    assert seen["title"] == 'Dad\'s "Red" <GT>'
+    assert seen["url"] == f"https://wraps.example/view/{car_id}"
+    assert seen["image"].startswith(f"https://wraps.example/api/cars/{car_id}/thumb.jpg?v=")
+    image = await messenger.get(seen["image"].removeprefix("https://wraps.example"))
+    assert (image.status_code, image.mimetype) == (200, "image/jpeg")
+    assert Image.open(io.BytesIO(await image.get_data())).size == (1200, 800)
+
+
+async def test_previews_use_the_address_they_were_asked_for(tmp_path):
+    app = create_app({"DATA_DIR": str(tmp_path), "FAL_KEY": "", "SECURE_COOKIES": True})
+    page = await (await app.test_client().get("/", headers={"Host": "cars.example"})).get_data(as_text=True)
+    assert card(page)["image"] == "https://cars.example/static/img/preview.jpg"
 
 
 async def test_pages(app):

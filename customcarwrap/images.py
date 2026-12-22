@@ -57,7 +57,7 @@ def zone_mask(data: bytes) -> bytes:
 
 def thumbnail(data: bytes) -> bytes:
     image = _open(data).convert("RGB")
-    image.thumbnail((640, 640), Image.Resampling.LANCZOS)
+    image.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
     out = io.BytesIO()
     image.save(out, "JPEG", quality=85)
     return out.getvalue()

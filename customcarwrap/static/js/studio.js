@@ -241,9 +241,12 @@ async function saveAll() {
         await api(`${path}/mask`, { method: 'PUT', form: formOf('mask', await car.zones.toBlob(), 'mask.png') });
       } catch (error) { maskDirty = true; throw error; }
     }
-    if (thumbDirty && $('#split').hidden && tab !== 'trim' && !stage.paused) {
+    if (thumbDirty && $('#split').hidden && !stage.paused) {
       thumbDirty = false;
-      const shot = stage.capture(640, 427);
+      const zones = Boolean(car.uniforms.uShow.value);
+      car.showZones(false);
+      const shot = stage.portrait(1200, 800);
+      car.showZones(zones);
       const blob = await new Promise((done) => shot.toBlob(done, 'image/jpeg', 0.86));
       await api(`${path}/thumb`, { method: 'PUT', form: formOf('thumb', blob, 'thumb.jpg') });
     }
@@ -692,6 +695,10 @@ function setUpEditing() {
     } catch (error) { toast(error.message, { bad: true }); }
   });
   $('#share').addEventListener('click', () => {
+    // Messengers show this picture under the link, so have it ready before the link is pasted.
+    queueSave();
+    clearTimeout(saveTimer);
+    saving = saving.then(saveAll);
     $('#share-link').value = `${location.origin}/view/${id}`;
     $('#share-dialog').showModal();
   });

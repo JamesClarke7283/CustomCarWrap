@@ -13,6 +13,13 @@ async def load(car_id: str) -> dict:
     return car
 
 
+def card_image(car: dict) -> str | None:
+    """The wrapped car, for link previews. The version makes messengers fetch it again after a change."""
+    if not car["thumb"]:
+        return None
+    return url_for("api.thumb", car_id=car["id"], v=int(car["updated"] * 1000))
+
+
 @pages.get("/")
 async def home():
     cars = await current_app.db.owned_by(g.owner)
@@ -26,10 +33,10 @@ async def studio(car_id: str):
     car = await load(car_id)
     if not secrets.compare_digest(car["owner"], g.owner):
         return redirect(url_for("pages.view", car_id=car_id))
-    return await render_template("studio.html", car=car, mine=True)
+    return await render_template("studio.html", car=car, mine=True, card_image=card_image(car))
 
 
 @pages.get("/view/<car_id>")
 async def view(car_id: str):
     car = await load(car_id)
-    return await render_template("studio.html", car=car, mine=False)
+    return await render_template("studio.html", car=car, mine=False, card_image=card_image(car))

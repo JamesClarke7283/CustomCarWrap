@@ -24,6 +24,26 @@ has its own cars, so open a car made on the computer through its Share link and 
 One finger turns the car. On a selected image, one finger moves it and two resize and rotate it.
 Copying links works over plain HTTP; the phone's share sheet and installing it as an app need HTTPS.
 
+## Link previews
+
+Paste a Share link into Signal, WhatsApp, Telegram or similar and it shows a picture of the wrapped car.
+The site has to be on the internet over HTTPS for that. Pressing Share refreshes the picture. Messengers
+keep their own copy, so a link that was already sent keeps the old one.
+
+## Put it on a server
+
+`deploy/` holds a Dockerfile and compose file. The Dockerfile takes the latest `main` from GitHub, so to
+update, push and then build again.
+
+```sh
+cd deploy
+cp ../.env.example .env     # then set FAL_KEY; SECURE_COOKIES=1 when it's served over HTTPS
+docker compose up -d --build
+```
+
+`compose.override.yaml` opens it on http://127.0.0.1:5000. Cars and models live in the `data` volume.
+Everyone who can reach it can spend your fal.ai credit, up to `MAX_GENERATIONS_PER_DAY`.
+
 ## What it costs
 
 Each uploaded photo is one paid run of [TRELLIS.2 on fal.ai](https://fal.ai/models/fal-ai/trellis-2):

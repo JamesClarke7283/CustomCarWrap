@@ -1,0 +1,13 @@
+services:
+  web:
+    # The Dockerfile takes the latest main from GitHub, so push before building.
+    build: .
+    env_file: .env
+    init: true
+    volumes: ["data:/data"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/')"]
+      interval: 30s
+      start_period: 20s
+volumes:
+  data: # cars, photos and finished models

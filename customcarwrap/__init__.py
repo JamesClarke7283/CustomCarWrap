@@ -28,6 +28,7 @@ def create_app(config: dict | None = None) -> Quart:
         FAL_KEY=os.environ.get("FAL_KEY", ""),
         MAX_GENERATIONS_PER_DAY=int(os.environ.get("MAX_GENERATIONS_PER_DAY", "25")),
         MODEL_CACHE_MB=int(os.environ.get("MODEL_CACHE_MB", "2000")),
+        PUBLIC_URL=os.environ.get("PUBLIC_URL", ""),
         SECURE_COOKIES=os.environ.get("SECURE_COOKIES", "0") == "1",
         MAX_CONTENT_LENGTH=25 * 1024 * 1024,
         SEND_FILE_MAX_AGE_DEFAULT=0,  # revalidate, so an update reaches open browsers
@@ -49,6 +50,18 @@ def create_app(config: dict | None = None) -> Quart:
 
     app.register_blueprint(api)
     app.register_blueprint(pages)
+
+    @app.context_processor
+    def links() -> dict:
+        def absolute(path: str) -> str:
+            """Messengers only accept full addresses in link previews, and Signal only HTTPS ones."""
+            base = app.config["PUBLIC_URL"]
+            if not base:
+                scheme = "https" if app.config["SECURE_COOKIES"] else request.scheme
+                base = f"{scheme}://{request.host}"
+            return base.rstrip("/") + path
+
+        return {"absolute": absolute}
 
     @app.before_serving
     async def startup() -> None:

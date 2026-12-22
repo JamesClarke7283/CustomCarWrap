@@ -10,6 +10,8 @@
 {% endmacro %}
 {% block title %}{{ car.name }} - CustomCarWrap{% endblock %}
 {% block theme %}#ffffff{% endblock %}
+{% block card_title %}{{ car.name }}{% endblock %}
+{% block about %}See this wrap in 3D. Turn the car around, or copy the design and change it.{% endblock %}
 {% block body_class %}h-dvh overflow-hidden overscroll-none{% endblock %}
 {% block body %}
 <div id="studio" data-car="{{ car.id }}" data-mine="{{ 'yes' if mine else 'no' }}" class="flex h-dvh flex-col">
